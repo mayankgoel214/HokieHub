@@ -8,7 +8,8 @@ furniture, electronics, and services like tutoring — restricted to verified
 PostgreSQL · Flyway · Redis · Supabase Auth · Docker
 
 **Live:** [hokiehub.vercel.app](https://hokiehub.vercel.app) · API on Railway ·
-[36-second walkthrough](docs/hokiehub-demo.mp4)
+[81-second walkthrough](docs/hokiehub-demo.mp4) — a screen recording against the
+deployed site and the running API, including a live AI price check
 
 ## Architecture
 
