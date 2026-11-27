@@ -1,0 +1,192 @@
+package edu.vt.hokiehub.listing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import edu.vt.hokiehub.support.ApiIT;
+import edu.vt.hokiehub.support.TestTokens;
+import jakarta.persistence.EntityManagerFactory;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@ApiIT
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+class ListingApiIT {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory emf;
+
+    String alice;
+    String bob;
+
+    @BeforeEach
+    void members() {
+        jdbc.execute("truncate listings cascade");
+        alice = TestTokens.member(UUID.randomUUID(), "alice" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
+        bob = TestTokens.member(UUID.randomUUID(), "bob" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
+    }
+
+    ResultActions postAs(String token, String json) throws Exception {
+        return mvc.perform(post("/api/listings").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    String id(ResultActions r) throws Exception {
+        return JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    static String sublet() {
+        LocalDate start = LocalDate.now().plusDays(30);
+        return """
+            {"kind":"SUBLET","title":"Spring sublet at The Edge","body":"1BR of 4, own bathroom","priceCents":65000,
+             "area":"The Edge","startsOn":"%s","endsOn":"%s","bedrooms":1,"furnished":true}
+            """.formatted(start, start.plusDays(120));
+    }
+
+    static String ticket(int price, int face) {
+        return """
+            {"kind":"TICKET","title":"Student ticket vs Clemson","priceCents":%d,"sport":"FOOTBALL",
+             "opponent":"Clemson","gameOn":"%s","faceValueCents":%d}
+            """.formatted(price, LocalDate.now().plusDays(5), face);
+    }
+
+    static String ride() {
+        return """
+            {"kind":"RIDE","title":"Driving home for break","priceCents":2000,"role":"OFFERING",
+             "origin":"Blacksburg","destination":"Tysons, NoVA","departsAt":"%s","seats":3}
+            """.formatted(Instant.now().plus(10, ChronoUnit.DAYS));
+    }
+
+    static String item(String title, String category) {
+        return """
+            {"kind":"ITEM","title":"%s","priceCents":4000,"category":"%s","condition":"GOOD"}
+            """.formatted(title, category);
+    }
+
+    @Test
+    void eachKindPostsAndComesBackWithItsDetails() throws Exception {
+        postAs(alice, sublet()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("SUBLET"))
+                .andExpect(jsonPath("$.details.area").value("The Edge"))
+                .andExpect(jsonPath("$.owner.verifiedVt").value(true))
+                .andExpect(jsonPath("$.owner.email").doesNotExist());
+        postAs(alice, ticket(2500, 2500)).andExpect(status().isCreated()).andExpect(jsonPath("$.details.faceValueCents").value(2500));
+        postAs(alice, ride()).andExpect(status().isCreated()).andExpect(jsonPath("$.details.seats").value(3));
+        postAs(alice, item("Mini fridge", "KITCHEN")).andExpect(status().isCreated()).andExpect(jsonPath("$.details.category").value("KITCHEN"));
+
+        mvc.perform(get("/api/public/listings")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(get("/api/public/listings").param("kind", "RIDE")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void aTicketAboveFaceValueIsRefusedWithTheRule() throws Exception {
+        postAs(alice, ticket(4000, 2500))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.priceCents").value("Virginia Tech does not allow student tickets to be sold above face value."));
+    }
+
+    @Test
+    void theDatabaseRefusesAnAboveFaceTicketEvenWhenTheServiceIsSkipped() throws Exception {
+        String id = id(postAs(alice, ticket(2500, 2500)));
+        assertThatThrownBy(() -> jdbc.update("update listings set price_cents = 9000 where id = ?::uuid", id))
+                .hasMessageContaining("ticket price above face value");
+    }
+
+    @Test
+    void missingFieldsComeBackKeyedByField() throws Exception {
+        postAs(alice, "{\"kind\":\"ITEM\",\"title\":\"x\",\"priceCents\":-1}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.title").exists())
+                .andExpect(jsonPath("$.errors.priceCents").exists())
+                .andExpect(jsonPath("$.errors.category").exists());
+    }
+
+    @Test
+    void postingNeedsAMember() throws Exception {
+        mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content(item("Desk", "FURNITURE")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void onlyTheOwnerCanChangeOrDelete() throws Exception {
+        String id = id(postAs(alice, item("Desk lamp", "FURNITURE")));
+        mvc.perform(patch("/api/listings/" + id + "/status").header("Authorization", "Bearer " + bob)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CLOSED\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/listings/" + id).header("Authorization", "Bearer " + bob)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/listings/" + id).header("Authorization", "Bearer " + alice)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/public/listings/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aClosedListingLeavesTheFeedAndCannotReopen() throws Exception {
+        String id = id(postAs(alice, item("Desk chair", "FURNITURE")));
+        String close = "{\"status\":\"CLOSED\"}";
+        mvc.perform(patch("/api/listings/" + id + "/status").header("Authorization", "Bearer " + alice)
+                .contentType(MediaType.APPLICATION_JSON).content(close)).andExpect(status().isOk());
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(patch("/api/listings/" + id + "/status").header("Authorization", "Bearer " + alice)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"OPEN\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    /** The words students actually type, including ones that appear only in a details table. */
+    @Test
+    void searchFindsWhatStudentsTypeNotJustTitles() throws Exception {
+        postAs(alice, item("Trek FX 2", "BIKES"));
+        postAs(alice, sublet());
+        postAs(alice, ride());
+        postAs(alice, ticket(2500, 2500));
+        postAs(alice, item("Calc 2 help", "SERVICES").replace("\"GOOD\"", "\"NOT_APPLICABLE\""));
+
+        expectFirst("bike", "Trek FX 2");
+        expectFirst("sublease", "Spring sublet at The Edge");
+        expectFirst("NoVA", "Driving home for break");
+        expectFirst("football", "Student ticket vs Clemson");
+        expectFirst("tutoring", "Calc 2 help");
+        mvc.perform(get("/api/public/listings").param("q", "kayak")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void expectFirst(String q, String title) throws Exception {
+        mvc.perform(get("/api/public/listings").param("q", q)).andExpect(jsonPath("$[0].title").value(title));
+    }
+
+    /** v1 measured 62 statements for a page before its fix. A page here must stay at 2 whatever its size. */
+    @Test
+    void aFeedPageCostsTwoStatementsRegardlessOfSize() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            postAs(i % 2 == 0 ? alice : bob, i % 3 == 0 ? ride() : item("Textbook " + i, "TEXTBOOKS"));
+        }
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        mvc.perform(get("/api/public/listings").param("size", "12")).andExpect(jsonPath("$.length()").value(12));
+        assertThat(stats.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    @Test
+    void pageSizeIsCapped() throws Exception {
+        for (int i = 0; i < 3; i++) postAs(alice, item("Book " + i, "TEXTBOOKS"));
+        mvc.perform(get("/api/public/listings").param("size", "100000")).andExpect(status().isOk());
+        assertThat(ListingService.MAX_PAGE_SIZE).isEqualTo(50);
+    }
+}

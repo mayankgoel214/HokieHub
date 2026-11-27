@@ -1,0 +1,104 @@
+package edu.vt.hokiehub.listing;
+
+import edu.vt.hokiehub.common.ApiProblems;
+import edu.vt.hokiehub.identity.Member;
+import edu.vt.hokiehub.identity.MemberService;
+import java.time.Clock;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ListingService {
+
+    static final int MAX_PAGE_SIZE = 50;
+
+    private final ListingRepository listings;
+    private final MemberService members;
+    private final ListingRules rules;
+    private final Clock clock;
+
+    public ListingService(ListingRepository listings, MemberService members, ListingRules rules, Clock clock) {
+        this.listings = listings;
+        this.members = members;
+        this.rules = rules;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public ListingView post(Jwt caller, ListingDraft draft) {
+        Map<String, String> errors = rules.check(draft);
+        if (!errors.isEmpty()) {
+            throw ApiProblems.brokenRules(errors);
+        }
+        Member owner = members.ensure(caller);
+        Listing listing = switch (draft) {
+            case ListingDraft.SubletDraft d -> new Sublet(owner, d, clock.instant());
+            case ListingDraft.TicketDraft d -> new Ticket(owner, d, clock.instant());
+            case ListingDraft.RideDraft d -> new Ride(owner, d, clock.instant());
+            case ListingDraft.ItemDraft d -> new Item(owner, d, clock.instant());
+        };
+        listing.refreshSearchWords();
+        return ListingView.of(listings.save(listing));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListingView> feed(Kind kind, String query, int page, int size) {
+        int limit = Math.clamp(size, 1, MAX_PAGE_SIZE);
+        int offset = Math.max(page, 0) * limit;
+        String q = query == null || query.isBlank() ? null : query.strip();
+        List<UUID> ids = listings.findFeedIds(kind == null ? null : kind.name(), q, limit, offset);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Integer> order = new HashMap<>();
+        for (int i = 0; i < ids.size(); i++) order.put(ids.get(i), i);
+        return listings.findWithOwnerByIdIn(ids).stream()
+                .sorted(Comparator.comparing(l -> order.get(l.getId())))
+                .map(ListingView::of)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ListingView get(UUID id) {
+        return listings.findWithOwnerByIdIn(List.of(id)).stream()
+                .findFirst()
+                .map(ListingView::of)
+                .orElseThrow(() -> ApiProblems.notFound("That listing"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListingView> mine(Jwt caller) {
+        return listings.findByOwner(UUID.fromString(caller.getSubject())).stream().map(ListingView::of).toList();
+    }
+
+    @Transactional
+    public ListingView changeStatus(Jwt caller, UUID id, Status target) {
+        Listing listing = owned(caller, id);
+        if (!listing.getStatus().canMoveTo(target)) {
+            throw ApiProblems.conflict("A listing that is " + listing.getStatus().name().toLowerCase()
+                    + " cannot become " + target.name().toLowerCase() + ".");
+        }
+        listing.moveTo(target, clock.instant());
+        return ListingView.of(listing);
+    }
+
+    @Transactional
+    public void delete(Jwt caller, UUID id) {
+        listings.delete(owned(caller, id));
+    }
+
+    /** The one ownership check every change goes through. */
+    private Listing owned(Jwt caller, UUID id) {
+        Listing listing = listings.findById(id).orElseThrow(() -> ApiProblems.notFound("That listing"));
+        if (!listing.isOwnedBy(UUID.fromString(caller.getSubject()))) {
+            throw ApiProblems.notYours();
+        }
+        return listing;
+    }
+}
