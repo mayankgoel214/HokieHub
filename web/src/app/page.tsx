@@ -5,6 +5,7 @@ import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon } from "@/components/icon";
 import { ListingCard } from "@/components/listing-card";
 import { RideRow } from "@/components/ride-row";
+import { TabBar } from "@/components/tab-bar";
 import { feed } from "@/lib/api";
 import { byDeparture, frontPage, isRide, type Ride } from "@/lib/front-page";
 import type { Kind, Listing } from "@/lib/types";
@@ -20,9 +21,12 @@ const KINDS = new Set<string>(["SUBLET", "TICKET", "RIDE", "ITEM"]);
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<FeedSkeleton />}>
-      <Feed searchParams={searchParams} />
-    </Suspense>
+    <div className="pb-24">
+      <Suspense fallback={<FeedSkeleton />}>
+        <Feed searchParams={searchParams} />
+      </Suspense>
+      <TabBar active="home" />
+    </div>
   );
 }
 

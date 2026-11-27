@@ -16,6 +16,13 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Detail: big move-in and move-out card (or departure, or game day), fact rows, Verified Hokie badge with member since, the safety box, a fixed Message bar.
 - Left out on purpose: save hearts and share, because neither feature exists yet.
 
+## Plan 1c: the post flow (done 27 Nov 2026)
+- [x] Choose a lane, then one short form per kind on a phone: native date and time pickers, steppers, segmented choices, prices typed in dollars.
+- [x] The API's rules run on the phone first (same limits, same Blacksburg calendar, same field names), with the face value cap shown live as the prototype's meter.
+- [x] Ride and ticket titles write themselves from the details. Title, description and price survive switching lanes.
+- [x] Submits through a server action so the token never reaches the browser; 10 second timeout; the API's 422 errors land on the same fields.
+- Until sign-in exists the API answers 401 and the flow says so, keeping the listing on screen.
+
 ## Plan 2: sign in and post (needs Mayank: a new Supabase project)
 - Supabase project with "Confirm email" on, email OTP only, and the `@vt.edu` rule also set as a sign-up hook so a Gmail address never gets a code.
 - First real sign-in confirms the `amr` method names (decision 3, unverified).
@@ -23,7 +30,7 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - Listings whose game, ride or sublet end has passed leave the feed on their own (a scheduled job, no one has to open a screen).
 - A database check that every listing has exactly its own kind's details row (review finding, cannot happen through the API today).
 - A test against a real Supabase-signed (ES256) token, since the current tests sign RS256 locally.
-- Post flow: choose a lane, then one short form per kind, with the rule shown inline (face value cap, sublet dates).
+- Read the Supabase session in `web/src/lib/session.ts` (the one seam the post flow is waiting on).
 - My listings: mark pending, closed, delete.
 - Labelled demo account for reviewers outside VT, credentials server-side only (a v1 lesson).
 
