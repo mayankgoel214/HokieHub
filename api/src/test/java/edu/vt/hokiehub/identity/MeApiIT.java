@@ -1,0 +1,61 @@
+package edu.vt.hokiehub.identity;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import edu.vt.hokiehub.support.ApiIT;
+import edu.vt.hokiehub.support.TestTokens;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MockMvc;
+
+@ApiIT
+class MeApiIT {
+
+    @Autowired MockMvc mvc;
+
+    @Test
+    void aFirstRequestCreatesTheMemberWithAFriendlyName() throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + TestTokens.member(id, "Jane.Doe@VT.edu")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.email").value("jane.doe@vt.edu"))
+                .andExpect(jsonPath("$.displayName").value("Jane D."));
+    }
+
+    @Test
+    void aSecondRequestIsTheSameMember() throws Exception {
+        UUID id = UUID.randomUUID();
+        String token = TestTokens.member(id, "repeat" + id.toString().substring(0, 6) + "@vt.edu");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()));
+    }
+
+    @Test
+    void noTokenIsUnauthorised() throws Exception {
+        mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aGmailTokenSignedByTheRealKeyIsStillRefused() throws Exception {
+        String token = TestTokens.member(UUID.randomUUID(), "hokie@gmail.com");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aPasswordOnlyTokenIsRefused() throws Exception {
+        String token = TestTokens.sign(UUID.randomUUID(), "hokie@vt.edu", "password", TestTokens.ISSUER);
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aTokenFromAnotherIssuerIsRefused() throws Exception {
+        String token = TestTokens.sign(UUID.randomUUID(), "hokie@vt.edu", "otp", "https://evil.example/auth/v1");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+}

@@ -1,61 +1,38 @@
 spring:
   application:
     name: hokiehub-api
-
-  servlet:
-    multipart:
-      # The API refuses anything over 2 MB itself; these have to be at least as
-      # large or Tomcat rejects the upload first, with a much worse message.
-      max-file-size: 3MB
-      max-request-size: 6MB
-
+  threads:
+    virtual:
+      enabled: true
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/hokiehub}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/hokiehub}
     username: ${DATABASE_USER:hokiehub}
     password: ${DATABASE_PASSWORD:hokiehub}
-
   jpa:
-    hibernate:
-      # Flyway owns the schema. Hibernate validates that the mapping matches it and
-      # refuses to start otherwise, which catches drift at boot instead of at runtime.
-      ddl-auto: validate
     open-in-view: false
-    properties:
-      hibernate:
-        jdbc:
-          batch_size: 50
-        order_inserts: true
-        order_updates: true
-
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-
+    hibernate:
+      ddl-auto: validate
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      # Empty by default: the Compose Redis is on a private network with no
-      # password, but a managed one requires auth, and without this the client
-      # fails every command with NOAUTH after the connection appears to succeed.
+      port: ${REDIS_PORT:6380}
       password: ${REDIS_PASSWORD:}
+  mvc:
+    problemdetails:
+      enabled: true
 
-  cache:
-    type: ${CACHE_TYPE:redis}
+server:
+  port: ${PORT:8080}
 
 hokiehub:
-  supabase:
-    # The project's base URL. Its JWKS endpoint publishes the public half of the
-    # ES256 key Supabase signs sessions with, so no secret is stored here at all.
-    # No default: a forgotten setting has to be a startup failure, not a service
-    # that boots and trusts anything. docker-compose.yml supplies one locally.
-    url: ${SUPABASE_URL:}
-  rate-limit:
-    enabled: ${RATE_LIMIT_ENABLED:true}
-  gemini:
-    # Absent by default. The price check then reports itself unavailable rather
-    # than answering with a number nothing stands behind.
-    api-key: ${GEMINI_API_KEY:}
+  auth:
+    # Supabase Auth issues the tokens; this service only verifies them.
+    issuer: ${SUPABASE_URL:http://127.0.0.1:54321}/auth/v1
+    jwk-set-uri: ${SUPABASE_URL:http://127.0.0.1:54321}/auth/v1/.well-known/jwks.json
+    audience: authenticated
+    email-domain: vt.edu
+    # amr methods that prove the person controls the inbox. A password alone does not.
+    inbox-proving-methods: otp,magiclink,email/signup
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
@@ -63,18 +40,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
-  endpoint:
-    health:
-      show-details: when-authorized
-
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
-
-server:
-  port: ${PORT:8080}
-
-logging:
-  level:
-    edu.vt.hokiehub: INFO
+        include: health,info

@@ -1,0 +1,28 @@
+package edu.vt.hokiehub.identity;
+
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/me")
+public class MeController {
+
+    private final MemberService members;
+
+    public MeController(MemberService members) {
+        this.members = members;
+    }
+
+    public record MeResponse(UUID id, String email, String displayName, Instant joinedAt) {}
+
+    @GetMapping
+    public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
+        Member m = members.ensure(jwt);
+        return new MeResponse(m.getId(), m.getEmail(), m.getDisplayName(), m.getJoinedAt());
+    }
+}
