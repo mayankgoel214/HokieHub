@@ -64,7 +64,8 @@ export function ago(iso: string, now: Date = new Date()): string {
   if (hours < 24) return `${hours}h`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d`;
-  return shortDate(new Date(iso).toISOString().slice(0, 10));
+  // The Virginia calendar date, so a post at 9pm Eastern does not show as the next day.
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: CAMPUS });
 }
 
 const SPORT = { FOOTBALL: "Football", MENS_BASKETBALL: "Men's basketball", WOMENS_BASKETBALL: "Women's basketball" } as const;
@@ -91,6 +92,14 @@ const CONDITION = { NEW: "New", LIKE_NEW: "Like new", GOOD: "Good", FAIR: "Fair"
 export function isSoon(l: Listing, now: Date = new Date()): boolean {
   const day = 86_400_000;
   if (l.kind === "RIDE") return new Date(l.details.departsAt).getTime() - now.getTime() < 3 * day;
-  if (l.kind === "TICKET") return new Date(`${l.details.gameOn}T23:59:00-05:00`).getTime() - now.getTime() < 3 * day;
+  if (l.kind === "TICKET") return daysUntil(l.details.gameOn, now) <= 3;
   return false;
+}
+
+/** Whole days from today in Blacksburg to a calendar date, with no daylight saving drift. */
+export function daysUntil(isoDate: string, now: Date = new Date()): number {
+  const today = now.toLocaleDateString("en-CA", { timeZone: CAMPUS }); // yyyy-mm-dd
+  const [y1, m1, d1] = today.split("-").map(Number);
+  const [y2, m2, d2] = isoDate.split("-").map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
 }

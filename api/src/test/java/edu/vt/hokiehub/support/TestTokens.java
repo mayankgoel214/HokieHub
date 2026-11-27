@@ -43,10 +43,14 @@ public class TestTokens {
     }
 
     public static String sign(UUID id, String email, String method, String issuer) {
+        return sign(id, email, method, issuer, "authenticated");
+    }
+
+    public static String sign(UUID id, String email, String method, String issuer, String audience) {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(id.toString())
                 .issuer(issuer)
-                .audience("authenticated")
+                .audience(audience)
                 .claim("email", email)
                 .claim("role", "authenticated")
                 .claim("is_anonymous", false)

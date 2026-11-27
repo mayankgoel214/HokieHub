@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, dollars, isSoon, keyLine, priceLabel, shortDate } from "./format";
+import { ago, daysUntil, dollars, isSoon, keyLine, priceLabel, shortDate } from "./format";
 import type { Listing } from "./types";
 
 const base = { id: "1", title: "t", body: "", status: "OPEN" as const, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true } };
@@ -47,5 +47,19 @@ describe("soon", () => {
     const ride = (at: string): Listing => ({ ...base, kind: "RIDE", priceCents: 0, details: { role: "OFFERING", origin: "a", destination: "b", departsAt: at, seats: 1 } });
     expect(isSoon(ride("2026-11-28T12:00:00Z"), now)).toBe(true);
     expect(isSoon(ride("2026-12-05T12:00:00Z"), now)).toBe(false);
+  });
+});
+
+describe("campus calendar", () => {
+  it("counts days by the Virginia date, also in daylight saving time", () => {
+    // 11:30pm on 9 Oct in Blacksburg is already 10 Oct in UTC
+    const lateNight = new Date("2026-10-10T03:30:00Z");
+    expect(daysUntil("2026-10-10", lateNight)).toBe(1);
+    expect(daysUntil("2026-10-09", lateNight)).toBe(0);
+  });
+
+  it("shows an old listing's date as the Virginia date", () => {
+    const now = new Date("2026-11-27T12:00:00Z");
+    expect(ago("2026-11-02T02:00:00Z", now)).toBe("Nov 1");
   });
 });

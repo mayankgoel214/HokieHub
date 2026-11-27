@@ -16,7 +16,7 @@ public final class TokenRules {
     public static OAuth2TokenValidator<Jwt> forProperties(AuthProperties auth) {
         return new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(auth.issuer()),
-                new JwtClaimValidator<Object>(JwtClaimNames.AUD, aud -> aud != null && aud.toString().contains(auth.audience())),
+                new JwtClaimValidator<java.util.List<String>>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(auth.audience())),
                 new VtMemberTokenValidator(auth.emailDomain(), auth.inboxProvingMethods()));
     }
 }

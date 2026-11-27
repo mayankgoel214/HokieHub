@@ -1,5 +1,6 @@
 package edu.vt.hokiehub.identity;
 
+import edu.vt.hokiehub.common.ApiProblems;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -20,6 +21,11 @@ public class MemberService {
     public Member ensure(Jwt jwt) {
         UUID id = UUID.fromString(jwt.getSubject());
         String email = jwt.getClaimAsString("email").toLowerCase(Locale.ROOT);
+        if (members.emailHeldByAnother(email, id)) {
+            // A Supabase account deleted and re-created gets a new id for the same address. Merging
+            // would hand the old account's listings to whoever holds the new one, so refuse plainly.
+            throw ApiProblems.conflict("This @vt.edu address belongs to an earlier HokieHub account. Contact support to move it.");
+        }
         members.upsert(id, email, defaultName(email));
         return members.findById(id).orElseThrow();
     }

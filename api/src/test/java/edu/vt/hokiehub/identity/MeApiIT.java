@@ -58,4 +58,19 @@ class MeApiIT {
         String token = TestTokens.sign(UUID.randomUUID(), "hokie@vt.edu", "otp", "https://evil.example/auth/v1");
         mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void anAudienceThatOnlyContainsTheWordIsRefused() throws Exception {
+        String token = TestTokens.sign(UUID.randomUUID(), "hokie@vt.edu", "otp", TestTokens.ISSUER, "unauthenticated");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aRecreatedAccountWithTheSameAddressGetsAClearConflictNotA500() throws Exception {
+        String email = "again" + UUID.randomUUID().toString().substring(0, 6) + "@vt.edu";
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + TestTokens.member(UUID.randomUUID(), email)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + TestTokens.member(UUID.randomUUID(), email)))
+                .andExpect(status().isConflict());
+    }
 }

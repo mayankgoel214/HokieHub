@@ -16,6 +16,7 @@ export default function ListingPage({ params }: PageProps<"/listings/[id]">) {
 
 async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   const { id } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
   const result = await getListing(id);
   if (!result.ok) {
     if (result.reason === "not-found") notFound();

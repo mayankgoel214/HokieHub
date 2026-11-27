@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MemberRepository extends JpaRepository<Member, UUID> {
 
+    @Query(value = "select exists (select 1 from members where email = :email and id <> :id)", nativeQuery = true)
+    boolean emailHeldByAnother(String email, UUID id);
+
     /** One statement, safe under concurrent first requests from the same person. */
     @Modifying
     @Query(value = """

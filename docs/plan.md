@@ -12,6 +12,10 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 ## Plan 2: sign in and post (needs Mayank: a new Supabase project)
 - Supabase project with "Confirm email" on, email OTP only, and the `@vt.edu` rule also set as a sign-up hook so a Gmail address never gets a code.
 - First real sign-in confirms the `amr` method names (decision 3, unverified).
+- Close the email-change gap in decision 3: required Supabase settings plus a custom access-token hook carrying a confirmed-email claim, with a test.
+- Listings whose game, ride or sublet end has passed leave the feed on their own (a scheduled job, no one has to open a screen).
+- A database check that every listing has exactly its own kind's details row (review finding, cannot happen through the API today).
+- A test against a real Supabase-signed (ES256) token, since the current tests sign RS256 locally.
 - Post flow: choose a lane, then one short form per kind, with the rule shown inline (face value cap, sublet dates).
 - My listings: mark pending, closed, delete.
 - Labelled demo account for reviewers outside VT, credentials server-side only (a v1 lesson).

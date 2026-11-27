@@ -35,15 +35,17 @@ class ListingApiIT {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory emf;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
 
     String alice;
     String bob;
 
     @BeforeEach
-    void members() {
+    void members() throws Exception {
         jdbc.execute("truncate listings cascade");
         alice = TestTokens.member(UUID.randomUUID(), "alice" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
         bob = TestTokens.member(UUID.randomUUID(), "bob" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + alice)).andExpect(status().isOk());
     }
 
     ResultActions postAs(String token, String json) throws Exception {
@@ -184,9 +186,38 @@ class ListingApiIT {
     }
 
     @Test
-    void pageSizeIsCapped() throws Exception {
-        for (int i = 0; i < 3; i++) postAs(alice, item("Book " + i, "TEXTBOOKS"));
-        mvc.perform(get("/api/public/listings").param("size", "100000")).andExpect(status().isOk());
-        assertThat(ListingService.MAX_PAGE_SIZE).isEqualTo(50);
+    void pageSizeIsCappedAtFifty() throws Exception {
+        jdbc.update("""
+                insert into listings (id, owner_id, kind, title, price_cents)
+                select gen_random_uuid(), (select id from members limit 1), 'ITEM', 'Book ' || n, 100
+                from generate_series(1, 55) n""");
+        jdbc.update("insert into item_details select id, 'TEXTBOOKS', 'GOOD' from listings");
+        mvc.perform(get("/api/public/listings").param("size", "100000")).andExpect(jsonPath("$.length()").value(50));
+    }
+
+    @Test
+    void anAbsurdPageNumberIsAnEmptyPageNotA500() throws Exception {
+        postAs(alice, item("Desk", "FURNITURE"));
+        mvc.perform(get("/api/public/listings").param("page", "2147483647").param("size", "50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void paddedTextIsTrimmedBeforeItIsChecked() throws Exception {
+        postAs(alice, item("   ab   ", "FURNITURE"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.title").exists());
+        postAs(alice, item("  Desk lamp  ", "FURNITURE"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("Desk lamp"));
+    }
+
+    @Test
+    void theDatabaseRefusesATicketWhoseDetailsPutFaceValueBelowThePrice() {
+        UUID owner = jdbc.queryForObject("select id from members limit 1", UUID.class);
+        UUID id = UUID.randomUUID();
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+            jdbc.update("insert into listings (id, owner_id, kind, title, price_cents) values (?, ?, 'TICKET', 'Ticket', 5000)", id, owner);
+            jdbc.update("insert into ticket_details values (?, 'FOOTBALL', 'Clemson', current_date + 3, 2500)", id);
+        })).hasMessageContaining("ticket price above face value");
     }
 }

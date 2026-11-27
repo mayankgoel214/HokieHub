@@ -15,6 +15,7 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Proposed, built.** The API refuses a token unless the email is exactly `local@vt.edu` (no subdomains such as `cs.vt.edu`, no lookalikes), the session is not anonymous, and the token's `amr` claim records a method that sent a code or link to the inbox (`otp`, `magiclink`, `email/signup`). Sign in is by emailed code only.
 **Why:** v1 claimed verified accounts while anyone could sign up as an address they did not own (research 02).
 **Unverified:** the exact `amr` method names Supabase records for email codes and magic links come from Supabase's docs example and its open-source Auth server, not from a live project. The allowed list is config, and the first real sign-in against a Supabase project must confirm it.
+**Known gap (review, 27 Nov):** `amr` records how someone signed in, not that the email now in the token was confirmed. If Supabase allowed an email change without confirmation, a person could sign in with Gmail by code and then switch to someone else's `@vt.edu` address. Supabase also writes `otp` for SMS codes. So Plan 2 must (a) set "Confirm email" and "Secure email change" on and the phone provider off, written down as required settings, and (b) add a custom access-token hook that puts a confirmed-email flag in the token, which the API then requires. Until then nothing signs in, so nothing is exposed.
 **Gave up:** alumni and other schools' students. `cs.vt.edu` style addresses are refused until someone needs them.
 
 ## 4. No money moves through HokieHub

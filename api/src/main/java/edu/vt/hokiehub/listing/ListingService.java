@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ListingService {
 
     static final int MAX_PAGE_SIZE = 50;
+    /** Nobody scrolls 200 pages; the cap also keeps page * size far from int overflow. */
+    static final int MAX_PAGE = 200;
 
     private final ListingRepository listings;
     private final MemberService members;
@@ -50,7 +52,7 @@ public class ListingService {
     @Transactional(readOnly = true)
     public List<ListingView> feed(Kind kind, String query, int page, int size) {
         int limit = Math.clamp(size, 1, MAX_PAGE_SIZE);
-        int offset = Math.max(page, 0) * limit;
+        int offset = Math.clamp(page, 0, MAX_PAGE) * limit;
         String q = query == null || query.isBlank() ? null : query.strip();
         List<UUID> ids = listings.findFeedIds(kind == null ? null : kind.name(), q, limit, offset);
         if (ids.isEmpty()) {

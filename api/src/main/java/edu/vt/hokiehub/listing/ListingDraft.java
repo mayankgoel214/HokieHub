@@ -23,6 +23,11 @@ import java.time.LocalDate;
 })
 public sealed interface ListingDraft {
 
+    /** Strips before validation sees it, so "  ab  " fails @Size instead of the database (a 500). */
+    static String clean(String s) {
+        return s == null ? null : s.strip();
+    }
+
     String title();
     String body();
     Integer priceCents();
@@ -35,7 +40,11 @@ public sealed interface ListingDraft {
             @NotNull LocalDate startsOn,
             @NotNull LocalDate endsOn,
             @NotNull @Min(1) @Max(6) Integer bedrooms,
-            boolean furnished) implements ListingDraft {}
+            boolean furnished) implements ListingDraft {
+        public SubletDraft {
+            title = clean(title); body = clean(body); area = clean(area);
+        }
+    }
 
     record TicketDraft(
             @NotBlank @Size(min = 3, max = 90) String title,
@@ -44,7 +53,11 @@ public sealed interface ListingDraft {
             @NotNull Sport sport,
             @NotBlank @Size(min = 2, max = 60) String opponent,
             @NotNull LocalDate gameOn,
-            @NotNull @Min(0) @Max(100_000) Integer faceValueCents) implements ListingDraft {}
+            @NotNull @Min(0) @Max(100_000) Integer faceValueCents) implements ListingDraft {
+        public TicketDraft {
+            title = clean(title); body = clean(body); opponent = clean(opponent);
+        }
+    }
 
     record RideDraft(
             @NotBlank @Size(min = 3, max = 90) String title,
@@ -54,12 +67,20 @@ public sealed interface ListingDraft {
             @NotBlank @Size(min = 2, max = 60) String origin,
             @NotBlank @Size(min = 2, max = 60) String destination,
             @NotNull Instant departsAt,
-            @NotNull @Min(1) @Max(7) Integer seats) implements ListingDraft {}
+            @NotNull @Min(1) @Max(7) Integer seats) implements ListingDraft {
+        public RideDraft {
+            title = clean(title); body = clean(body); origin = clean(origin); destination = clean(destination);
+        }
+    }
 
     record ItemDraft(
             @NotBlank @Size(min = 3, max = 90) String title,
             @Size(max = 4000) String body,
             @NotNull @Min(0) @Max(1_000_000) Integer priceCents,
             @NotNull ItemCategory category,
-            @NotNull ItemCondition condition) implements ListingDraft {}
+            @NotNull ItemCondition condition) implements ListingDraft {
+        public ItemDraft {
+            title = clean(title); body = clean(body);
+        }
+    }
 }
