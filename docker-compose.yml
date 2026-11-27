@@ -12,5 +12,15 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["6380:6379"]
+  api:
+    build: ./api
+    depends_on: [db, redis]
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/hokiehub
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+      SUPABASE_URL: ${SUPABASE_URL:-http://127.0.0.1:54321}
+    ports: ["8080:8080"]
 volumes:
   db: {}

@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Ashlar: built from campus itself. Warm stone, maroon ink, orange only for time and for Post.
+   Every text pair here was checked for WCAG AA (docs/design/01-research-and-directions.md, section 7). */
+@theme {
+  --color-bg: #f4f1ec;
+  --color-surface: #ffffff;
+  --color-stone-50: #f3f1ef;
+  --color-stone-200: #e4ded5;
+  --color-stone-300: #d7d2cb;
+  --color-stone-pink: #c9afa6;
+  --color-stone-500: #75787b;
+  --color-ink: #1f1a1c;
+  --color-ink-muted: #565451;
+  --color-maroon: #861f41;
+  --color-maroon-deep: #5e1530;
+  --color-orange: #e5751f;
+  --color-orange-text: #b64700;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui;
+
+  --radius-card: 14px;
+  --radius-field: 10px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

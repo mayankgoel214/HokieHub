@@ -1,0 +1,4 @@
+# The demo profile adds invented, clearly-labelled listings so the feed has something to show.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
