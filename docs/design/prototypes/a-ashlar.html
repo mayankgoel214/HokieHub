@@ -28,7 +28,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .page-head h1{font-family:var(--display);font-size:44px;font-weight:700;letter-spacing:-.03em;color:var(--maroon);line-height:1.05;margin-top:6px}
 .page-head p{max-width:560px;font-size:16px;line-height:1.5;color:var(--ink);margin-top:8px}
 .page-head a{color:var(--maroon);font-weight:600;font-size:15px}
-.phones{display:flex;gap:56px;justify-content:center;flex-wrap:wrap;padding:40px 24px 24px}
+.phones{display:flex;gap:48px;justify-content:center;flex-wrap:wrap;padding:40px 16px 24px}
 .shot{display:flex;flex-direction:column;align-items:center;gap:18px}
 .shot figcaption{font-size:14px;font-weight:600;color:var(--ink-muted);letter-spacing:.02em}
 .page-foot{text-align:center;padding:16px 24px 48px;font-size:13px;color:var(--ink-muted)}
@@ -275,7 +275,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="body"><div class="price">$650<small>/mo</small></div><h3>Summer sublet at The Edge, 1BR of 4</h3><p class="when">Jun 1 to Jul 31</p><p class="meta">NW Blacksburg · 2h</p></div>
       </article>
       <article class="card">
-        <div class="cover"><svg class="ashlar" data-seed="29" data-tone="pink"></svg><span class="tag">Ticket</span><div class="stub"><b>vs Clemson</b><span>Student<br>GA</span></div></div>
+        <div class="cover"><svg class="ashlar" data-seed="29" data-tone="pink"></svg><span class="tag">Ticket</span><div class="stub"><b>vs Clemson</b><span>GA</span></div></div>
         <div class="body"><div class="price">$25<small> face value</small></div><h3>Football vs Clemson, student ticket</h3><p class="when">Sat Oct 10 · 3:30 PM</p><p class="meta">Lane Stadium · 40m</p></div>
       </article>
       <article class="card">
@@ -409,7 +409,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* Seeded ashlar: random-course stone walls, one per listing or user id. */
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 var TONES={
-  base:[['#D7D2CB',30],['#E4DED5',20],['#C9AFA6',12],['#CDC4B9',16],['#BFB5AA',10],['#DDD3CA',8],['#A89C93',3],['#8E7A76',1.5]],
+  base:[['#D7D2CB',30],['#E4DED5',20],['#C9AFA6',12],['#CDC4B9',16],['#BFB5AA',10],['#DDD3CA',8],['#A89C93',6],['#8E7A76',3],['#B9A49A',5]],
   pink:[['#C9AFA6',26],['#D7C3BA',18],['#D7D2CB',18],['#E4DED5',12],['#BBA096',10],['#CDC4B9',8],['#9C8079',3]],
   dark:[['#BFB5AA',22],['#A89C93',16],['#CDC4B9',18],['#D7D2CB',14],['#8E8580',8],['#C9AFA6',8],['#7B706B',4]]
 };

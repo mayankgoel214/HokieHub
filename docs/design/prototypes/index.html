@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HokieHub Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Sans:wght@400..700&family=Big+Shoulders+Display:wght@800..900&family=Geist:wght@500..600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F1EC;--surface:#FFFFFF;--line:#E4DED5;--ink:#1F1A1C;--muted:#565451;--maroon:#861F41}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1360px;margin:0 auto;padding:48px 24px 24px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:"Bricolage Grotesque",sans-serif;font-size:48px;font-weight:750;letter-spacing:-.035em;line-height:1.05;margin-top:8px}
+.lede{max-width:720px;font-size:17px;line-height:1.55;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:32px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card .name{display:flex;align-items:baseline;gap:10px}
+.card .letter{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em}
+.card h2{font-size:28px;line-height:1}
+.a h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:750;letter-spacing:-.03em;color:var(--maroon)}
+.b h2{font-family:"Big Shoulders Display",sans-serif;font-weight:900;text-transform:uppercase;font-size:34px}
+.c h2{font-family:"Geist",sans-serif;font-weight:600;letter-spacing:-.03em}
+.card p{font-size:15px;line-height:1.55}
+.sw{display:flex;gap:6px}
+.sw i{width:28px;height:28px;border-radius:8px;border:1px solid rgba(31,26,28,.12)}
+.card .type{font-size:13px;color:var(--muted)}
+.card a{margin-top:auto;font-weight:600;color:var(--maroon);font-size:15px}
+section.dir{margin-top:56px}
+section.dir header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+section.dir h3{font-family:"Bricolage Grotesque",sans-serif;font-size:26px;font-weight:700;letter-spacing:-.02em}
+section.dir a{color:var(--maroon);font-weight:600}
+iframe{display:block;width:100%;height:1180px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+footer{text-align:center;font-size:13px;color:var(--muted);padding:40px 24px 56px}
+@media (max-width:600px){h1{font-size:36px}.wrap{padding:32px 16px 16px}iframe{height:2900px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">HokieHub rebuild · design prototypes · 27 Nov 2026</div>
+  <h1>Three directions, same three screens</h1>
+  <p class="lede">Each direction shows the home feed, a sublet detail and the ticket posting flow on a 390 by 844 phone, using the exact tokens and fonts from the research doc. Same listings everywhere, so the only variable is the design. Nothing here is decided until it is written in decisions.md.</p>
+
+  <div class="cards">
+    <article class="card a">
+      <div class="name"><span class="letter">A</span><h2>Ashlar</h2></div>
+      <div class="sw"><i style="background:#F4F1EC"></i><i style="background:#D7D2CB"></i><i style="background:#C9AFA6"></i><i style="background:#861F41"></i><i style="background:#E5751F"></i><i style="background:#1F1A1C"></i></div>
+      <p>HokieHub is built from campus itself. Warm stone paper, maroon as the voice and orange only for time and the Post button. Any listing without a photo gets a seeded Hokie Stone wall generated from its id, so the feed never looks empty or templated and every listing has a recognizable cover. It optimizes for trust on sublets and rides, and it lets real photos lead once they exist. Risk: it can drift beige if maroon gets timid.</p>
+      <div class="type">Bricolage Grotesque + Instrument Sans</div>
+      <a href="a-ashlar.html">Open Ashlar</a>
+    </article>
+    <article class="card b">
+      <div class="name"><span class="letter">B</span><h2>Sandman</h2></div>
+      <div class="sw"><i style="background:#140F11"></i><i style="background:#221A1D"></i><i style="background:#861F41"></i><i style="background:#E5751F"></i><i style="background:#F7EA48"></i><i style="background:#F7F2EE"></i></div>
+      <p>HokieHub as Lane Stadium after dark. Condensed scoreboard type, maroon as big fields, orange as the glowing accent, and a seismograph trace for activity. Tickets and rides become perforated stubs with the time set huge. It is the most memorable in a screenshot or demo video, and the face value cap reads as a hard lock. It trades calm for energy, which is a poor fit for handing a stranger a deposit, and it needs a second light theme for daytime.</p>
+      <div class="type">Big Shoulders Display + Archivo</div>
+      <a href="b-sandman.html">Open Sandman</a>
+    </article>
+    <article class="card c">
+      <div class="name"><span class="letter">C</span><h2>Drillfield</h2></div>
+      <div class="sw"><i style="background:#FAFAF9"></i><i style="background:#F3F1EF"></i><i style="background:#861F41"></i><i style="background:#A23F00"></i><i style="background:#3F6B3A"></i><i style="background:#111113"></i></div>
+      <p>HokieHub as a calm, precise campus utility. Dense list rows, monospace numbers, and color that carries meaning: maroon is the one action, orange means time, green means place. The sublet page leads with an approximate area on a map and a what, how much, where, when table. It is the fastest to scan and the easiest to keep accessible. It trades away distinctiveness, since the campus feeling rests on small details.</p>
+      <div class="type">Geist + Geist Mono</div>
+      <a href="c-drillfield.html">Open Drillfield</a>
+    </article>
+  </div>
+
+  <section class="dir"><header><h3>A · Ashlar</h3><a href="a-ashlar.html">Full page</a></header><iframe src="a-ashlar.html" title="Direction A, Ashlar" loading="lazy"></iframe></section>
+  <section class="dir"><header><h3>B · Sandman</h3><a href="b-sandman.html">Full page</a></header><iframe src="b-sandman.html" title="Direction B, Sandman" loading="lazy"></iframe></section>
+  <section class="dir"><header><h3>C · Drillfield</h3><a href="c-drillfield.html">Full page</a></header><iframe src="c-drillfield.html" title="Direction C, Drillfield" loading="lazy"></iframe></section>
+</div>
+<footer>HokieHub is a student project. Not affiliated with Virginia Tech. No university logos, mascots, wordmarks or mottos are used.</footer>
+</body>
+</html>

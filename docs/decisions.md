@@ -36,3 +36,14 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 
 ## 7. Name
 **Proposed: keep "HokieHub" for now.** "Hokie" is a VT trademark and VT asks for written permission for its marks on websites (research 01). Fine for a portfolio; before any real launch, ask licensing@vt.edu or rename.
+
+## 8. Design: "Ashlar" (Hokie Stone)
+**Proposed, built.** Warm stone paper, maroon for anything you read as HokieHub or tap to commit, orange only for time (leaving soon) and the Post button. Bricolage Grotesque for display, Instrument Sans for everything else, both free (OFL). A listing without a photo gets a generated stretch of ashlar wall from its id.
+**Why:** of the three directions in `docs/design/01-research-and-directions.md` (Ashlar, Sandman, Drillfield), Ashlar is the most unmistakably Blacksburg with no trademark risk, and warm and calm suits the lanes where strangers must trust each other (sublets, rides). Prototypes of all three are in `docs/design/prototypes/` for comparison.
+**Never used:** VT logos, the HokieBird, the VT wordmark, the Pylons or "Ut Prosim". VT's own fonts are not used either, so it never looks like an official university page.
+**Not designed yet:** dark mode.
+
+## 9. Browsing is public, everything else needs a member
+**Proposed, built.** Anyone can read the feed and a listing. Posting, messaging and changing need a member token. Members' emails are never returned by the API, only a display name.
+**Why:** people evaluating the project from outside VT can see it working, and a student can look before signing in. Sublets show an area, never a street address.
+**Open:** whether Mayank prefers a members-only feed for privacy. Easy to switch: one line in `SecurityConfig`.
