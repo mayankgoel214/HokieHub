@@ -29,7 +29,7 @@ type Base = {
   priceCents: number;
   status: Status;
   createdAt: string;
-  owner: { id: string; displayName: string; verifiedVt: boolean };
+  owner: { id: string; displayName: string; verifiedVt: boolean; memberSince: string };
 };
 
 export type Listing =

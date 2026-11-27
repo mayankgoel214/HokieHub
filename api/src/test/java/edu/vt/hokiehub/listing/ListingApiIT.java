@@ -91,6 +91,7 @@ class ListingApiIT {
                 .andExpect(jsonPath("$.kind").value("SUBLET"))
                 .andExpect(jsonPath("$.details.area").value("The Edge"))
                 .andExpect(jsonPath("$.owner.verifiedVt").value(true))
+                .andExpect(jsonPath("$.owner.memberSince").isNotEmpty())
                 .andExpect(jsonPath("$.owner.email").doesNotExist());
         postAs(alice, ticket(2500, 2500)).andExpect(status().isCreated()).andExpect(jsonPath("$.details.faceValueCents").value(2500));
         postAs(alice, ride()).andExpect(status().isCreated()).andExpect(jsonPath("$.details.seats").value(3));

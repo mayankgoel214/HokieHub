@@ -1,114 +1,262 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
+import { Icon, type IconName } from "@/components/icon";
 import { listing as getListing } from "@/lib/api";
-import { ago, departure, dollars, LANE_LABEL, priceLabel, shortDate } from "@/lib/format";
+import { ago, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
 import type { Listing } from "@/lib/types";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ListingPage({ params }: PageProps<"/listings/[id]">) {
   return (
-    <Suspense fallback={<div className="h-[300px] animate-pulse bg-stone-200" aria-busy="true" />}>
+    <Suspense fallback={<div className="h-[270px] animate-pulse bg-stone-200" aria-busy="true" />}>
       <Detail params={params} />
     </Suspense>
   );
 }
 
 async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
+  await connection(); // live data, and "posted 3h ago" reads the clock
   const { id } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
+  if (!UUID.test(id)) notFound();
   const result = await getListing(id);
   if (!result.ok) {
     if (result.reason === "not-found") notFound();
     throw new Error("The listings service did not answer.");
   }
   const l = result.data;
+  const price = priceParts(l);
+  const firstName = l.owner.displayName.split(" ")[0];
 
   return (
-    <main>
-      <div className="relative">
-        <AshlarCover seed={l.id} width={390} height={300} className="h-[300px] w-full" />
-        <Link href="/" className="absolute left-3 top-3 rounded-full bg-surface px-3 py-1.5 text-sm text-ink" aria-label="Back to the feed">
-          Back
+    <main className="pb-[110px]">
+      <div className="relative h-[270px]">
+        <AshlarCover seed={l.id} width={390} height={270} scale={1.6} className="absolute inset-0 h-full w-full" />
+        <Link
+          href="/"
+          aria-label="Back to the feed"
+          className="absolute left-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-[0_2px_8px_-2px_rgba(31,26,28,.3)]"
+        >
+          <Icon name="back" />
         </Link>
+        <span className="absolute bottom-9 left-4 rounded-full bg-surface px-2.5 py-[5px] text-xs font-semibold text-ink">No photos yet · stone cover</span>
       </div>
 
-      <article className="px-4 pt-4">
-        <p className="text-sm text-ink-muted">{LANE_LABEL[l.kind]} · posted {ago(l.createdAt)}</p>
-        <h1 className="mt-1 font-display text-[28px] font-semibold leading-tight text-ink">{l.title}</h1>
-        <p className="mt-2 font-display text-2xl font-semibold text-maroon tabular">{priceLabel(l)}</p>
+      <article className="relative -mt-[22px] rounded-t-[22px] bg-bg px-4 pb-6 pt-[18px]">
+        <p className="text-xs font-bold uppercase tracking-[.07em] text-ink-muted">{eyebrow(l)}</p>
+        <h1 className="mt-1.5 font-display text-[29px] font-bold leading-[1.08] tracking-[-0.03em] text-ink" style={{ fontVariationSettings: '"opsz" 48' }}>
+          {l.title}
+        </h1>
+        <p className="mt-2 flex items-baseline gap-2">
+          <b className="font-display text-[26px] font-extrabold tracking-[-0.02em] text-maroon">
+            {price.amount}
+            {l.kind === "SUBLET" && "/mo"}
+          </b>
+          <span className="text-sm text-ink-muted">{priceNote(l)}</span>
+        </p>
 
+        <When listing={l} />
         <Facts listing={l} />
 
         {l.body && <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-ink">{l.body}</p>}
 
-        <div className="mt-5 flex items-center gap-3 rounded-[var(--radius-card)] border border-stone-200 bg-surface p-3">
-          <AshlarCover seed={l.owner.id} width={44} height={44} className="h-11 w-11 rounded-full" />
-          <div>
-            <p className="text-[15px] text-ink">{l.owner.displayName}</p>
-            {l.owner.verifiedVt && <p className="text-xs text-maroon">Confirmed @vt.edu address</p>}
+        <div className="mt-4 flex items-center gap-3 rounded-[var(--radius-card)] border border-stone-200 bg-surface p-3">
+          <AshlarCover seed={l.owner.id} width={52} height={52} scale={0.6} className="h-[52px] w-[52px] flex-none rounded-full" />
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
+              {l.owner.displayName}
+              {l.owner.verifiedVt && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-maroon py-[3px] pl-1.5 pr-2 text-[11.5px] font-bold text-white">
+                  <Icon name="check" className="h-[13px] w-[13px]" strokeWidth={2.6} />
+                  Verified Hokie
+                </span>
+              )}
+            </p>
+            <p className="mt-[3px] text-[13px] text-ink-muted">@vt.edu email confirmed · Member since {memberSince(l.owner.memberSince)}</p>
           </div>
         </div>
 
-        <SafetyNote listing={l} />
-
-        <Link
-          href="/you"
-          className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-maroon text-[15px] font-semibold text-white active:bg-maroon-deep"
-        >
-          Message {l.owner.displayName.split(" ")[0]}
-        </Link>
+        <Safety listing={l} />
+        <p className="mt-5 text-center text-[12.5px] text-ink-muted">Posted {ago(l.createdAt)} ago · Not affiliated with Virginia Tech.</p>
       </article>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+        <div className="mx-auto max-w-[480px] px-4">
+          <Link href="/you" className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-maroon text-base font-bold text-white active:bg-maroon-deep">
+            <Icon name="chat" />
+            Message {firstName}
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }
 
-function Facts({ listing: l }: { listing: Listing }) {
-  const rows: [string, string][] = (() => {
-    switch (l.kind) {
-      case "SUBLET":
-        return [
-          ["Dates", `${shortDate(l.details.startsOn)} to ${shortDate(l.details.endsOn)}`],
-          ["Area", l.details.area],
-          ["Bedrooms", String(l.details.bedrooms)],
-          ["Furnished", l.details.furnished ? "Yes" : "No"],
-        ];
-      case "TICKET":
-        return [
-          ["Game", `vs ${l.details.opponent}`],
-          ["Date", shortDate(l.details.gameOn)],
-          ["Face value", dollars(l.details.faceValueCents)],
-        ];
-      case "RIDE":
-        return [
-          ["From", l.details.origin],
-          ["To", l.details.destination],
-          ["Leaves", departure(l.details.departsAt)],
-          [l.details.role === "OFFERING" ? "Seats" : "Needs", String(l.details.seats)],
-        ];
-      case "ITEM":
-        return [["Category", l.details.category.charAt(0) + l.details.category.slice(1).toLowerCase().replace("_", " ")]];
-    }
-  })();
-  return (
-    <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-stone-200 bg-stone-200">
-      {rows.map(([k, v]) => (
-        <div key={k} className="bg-surface p-3">
-          <dt className="text-xs text-ink-muted">{k}</dt>
-          <dd className="mt-0.5 text-[15px] text-ink tabular">{v}</dd>
+function eyebrow(l: Listing): string {
+  switch (l.kind) {
+    case "SUBLET":
+      return [LANE_LABEL.SUBLET, `${l.details.bedrooms} ${l.details.bedrooms === 1 ? "bedroom" : "bedrooms"}`, l.details.furnished ? "Furnished" : "Unfurnished"].join(" · ");
+    case "TICKET":
+      return [LANE_LABEL.TICKET, SPORT[l.details.sport], "Student"].join(" · ");
+    case "RIDE":
+      return [LANE_LABEL.RIDE, l.details.role === "OFFERING" ? "Offering" : "Looking", `${l.details.seats} ${l.details.seats === 1 ? "seat" : "seats"}`].join(" · ");
+    case "ITEM":
+      return [LANE_LABEL.ITEM, CONDITION[l.details.condition] ?? "Service"].filter(Boolean).join(" · ");
+  }
+}
+
+function priceNote(l: Listing): string {
+  switch (l.kind) {
+    case "SUBLET":
+      return "rent, paid to the leaseholder";
+    case "TICKET":
+      return l.priceCents === l.details.faceValueCents ? "face value" : `face value ${dollars(l.details.faceValueCents)}`;
+    case "RIDE":
+      return l.details.role === "OFFERING" ? "per seat, gas share" : "offered toward gas";
+    case "ITEM":
+      return priceParts(l).unit === "/hr" ? "per hour" : "";
+  }
+}
+
+const SPORT = { FOOTBALL: "Football", MENS_BASKETBALL: "Men's basketball", WOMENS_BASKETBALL: "Women's basketball" } as const;
+const CONDITION: Record<string, string | undefined> = { NEW: "New", LIKE_NEW: "Like new", GOOD: "Good condition", FAIR: "Fair condition" };
+
+/** The card that answers "when?", in orange. Market items have no when. */
+function When({ listing: l }: { listing: Listing }) {
+  if (l.kind === "SUBLET") {
+    const from = bigDate(l.details.startsOn);
+    const to = bigDate(l.details.endsOn);
+    const [m1, m2] = stayMonths(l.details.startsOn, l.details.endsOn);
+    return (
+      <WhenCard label="Dates">
+        <div className="grid grid-cols-[1fr_28px_1fr] items-end">
+          <BigWhen label="Move in" big={from.big} sub={from.sub} />
+          <span className="pb-[26px] text-stone-500"><Icon name="arrow" className="h-5 w-5" /></span>
+          <BigWhen label="Move out" big={to.big} sub={to.sub} />
         </div>
-      ))}
-    </dl>
+        <div className="relative mt-3.5 h-2 overflow-hidden rounded bg-stone-200">
+          <i className="absolute inset-0 rounded bg-orange" />
+        </div>
+        <div className="mt-1.5 flex justify-between text-[11.5px] font-semibold text-ink-muted">
+          <span>{m1}</span>
+          <span>{m2}</span>
+        </div>
+        <p className="mt-2 text-[13px] font-semibold text-ink">{stayLength(l.details.startsOn, l.details.endsOn)}.</p>
+      </WhenCard>
+    );
+  }
+  if (l.kind === "RIDE") {
+    const t = departureParts(l.details.departsAt);
+    return (
+      <WhenCard label="Departure">
+        <div className="grid grid-cols-[1fr_28px_1fr] items-end">
+          <BigWhen label="Leaves" big={`${t.time} ${t.meridiem}`} sub={t.day} />
+          <span className="pb-[26px] text-stone-500"><Icon name="arrow" className="h-5 w-5" /></span>
+          <div>
+            <span className="block text-xs font-semibold text-ink-muted">To</span>
+            <p className="mt-0.5 font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">{l.details.destination}</p>
+            <p className="mt-px text-[13px] text-ink-muted">from {l.details.origin}</p>
+          </div>
+        </div>
+      </WhenCard>
+    );
+  }
+  if (l.kind === "TICKET") {
+    const d = bigDate(l.details.gameOn);
+    return (
+      <WhenCard label="Game">
+        <div className="grid grid-cols-[1fr_28px_1fr] items-end">
+          <BigWhen label="Game day" big={d.big} sub={d.sub} />
+          <span />
+          <div>
+            <span className="block text-xs font-semibold text-ink-muted">Opponent</span>
+            <p className="mt-0.5 font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">vs {l.details.opponent}</p>
+            <p className="mt-px text-[13px] text-ink-muted">{l.details.sport === "FOOTBALL" ? "Lane Stadium" : "Cassell Coliseum"}</p>
+          </div>
+        </div>
+      </WhenCard>
+    );
+  }
+  return null;
+}
+
+function WhenCard({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="mt-4 rounded-[var(--radius-card)] border border-stone-200 bg-surface px-3.5 pb-3 pt-3.5">
+      {children}
+    </section>
   );
 }
 
-/** The warning that matters for this kind, shown where the scam would start (research 01). */
-function SafetyNote({ listing: l }: { listing: Listing }) {
+function BigWhen({ label, big, sub }: { label: string; big: string; sub: string }) {
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-ink-muted">{label}</span>
+      <p className="mt-0.5 font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.035em] text-orange-text" style={{ fontVariationSettings: '"opsz" 72' }}>
+        {big}
+      </p>
+      <p className="mt-px text-[13px] text-ink-muted">{sub}</p>
+    </div>
+  );
+}
+
+function Facts({ listing: l }: { listing: Listing }) {
+  const rows: { icon: IconName; title: string; body: string }[] = (() => {
+    switch (l.kind) {
+      case "SUBLET":
+        return [
+          { icon: "pin", title: l.details.area, body: "The exact address is never posted publicly. Ask the leaseholder when you message." },
+          { icon: "bed", title: `${l.details.bedrooms} ${l.details.bedrooms === 1 ? "bedroom" : "bedrooms"}, ${l.details.furnished ? "furnished" : "unfurnished"}`, body: "Check with the landlord that subletting is allowed on this lease." },
+        ];
+      case "TICKET":
+        return [
+          { icon: "ticket", title: `Face value ${dollars(l.details.faceValueCents)}`, body: "Student tickets can never be listed above face value on HokieHub. Virginia Tech does not allow it." },
+          { icon: "check", title: "Transferred through HokieSports", body: "The seller sends it from the official app and you have 48 hours to accept. You need your Hokie Passport at the gate." },
+        ];
+      case "RIDE":
+        return [
+          { icon: "car", title: `${l.details.origin} to ${l.details.destination}`, body: l.details.role === "OFFERING" ? `${l.details.seats} ${l.details.seats === 1 ? "seat" : "seats"} open. Agree the pickup spot in chat.` : `Needs ${l.details.seats} ${l.details.seats === 1 ? "seat" : "seats"}.` },
+        ];
+      case "ITEM":
+        return [{ icon: "tag", title: l.details.category === "SERVICES" ? "Service" : (CONDITION[l.details.condition] ?? "Item"), body: "Meet somewhere public to hand it over." }];
+    }
+  })();
+  return (
+    <div className="mt-4 border-t border-stone-200">
+      {rows.map((r) => (
+        <div key={r.title} className="grid grid-cols-[36px_1fr] items-start gap-2.5 border-b border-stone-200 py-[13px]">
+          <span className="grid h-9 w-9 place-items-center rounded-[10px] border border-stone-200 bg-surface text-maroon">
+            <Icon name={r.icon} className="h-[19px] w-[19px]" />
+          </span>
+          <div>
+            <b className="block text-[15px] font-semibold text-ink">{r.title}</b>
+            <p className="mt-0.5 text-[13.5px] leading-[1.4] text-ink-muted">{r.body}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The warning that matters for this kind, where the scam would start (research 01). */
+function Safety({ listing: l }: { listing: Listing }) {
   const note = {
-    SUBLET: "Never pay a deposit before you have seen the place and met the person.",
-    TICKET: "Get the ticket through the official HokieSports transfer before you pay. Screenshots do not get you in.",
-    RIDE: "Share your trip with a friend, and agree the cost share before you leave.",
-    ITEM: "Meet at the VT Police Exchange Zone, 330 Sterrett Drive. It is recorded and open all day.",
+    SUBLET: ["Never pay a deposit before you have seen the place.", "Tour it in person first. Swap keys at the VTPD Exchange Zone on Sterrett Drive if you can."],
+    TICKET: ["Never pay before the transfer arrives.", "Accept the ticket in HokieSports first. A screenshot will not get you through the gate."],
+    RIDE: ["Share your trip with a friend.", "Agree the cost share and pickup spot before you leave, and meet somewhere public."],
+    ITEM: ["Meet at the VTPD Exchange Zone.", "330 Sterrett Drive: three video-recorded spots, free, and an officer can be asked to stand by."],
   }[l.kind];
-  return <p className="mt-4 rounded-[var(--radius-card)] bg-stone-50 p-3 text-sm text-ink">{note}</p>;
+  return (
+    <div className="mt-3 flex gap-3 rounded-[var(--radius-card)] bg-stone-200 p-3.5">
+      <span className="text-maroon"><Icon name="shield" className="h-6 w-6" /></span>
+      <div>
+        <b className="block text-[15px] font-bold leading-[1.3] text-ink">{note[0]}</b>
+        <p className="mt-1 text-[13.5px] leading-[1.4] text-ink">{note[1]}</p>
+      </div>
+    </div>
+  );
 }

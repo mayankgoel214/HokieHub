@@ -33,6 +33,7 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "tnum" 1;
 }
 
 .tabular {

@@ -7,30 +7,26 @@ describe("ashlar", () => {
   });
 
   it("draws different walls for different listings", () => {
-    expect(ashlar("listing-1", 200, 250)).not.toEqual(ashlar("listing-2", 200, 250));
+    expect(ashlar("listing-1", 200, 250).stones).not.toEqual(ashlar("listing-2", 200, 250).stones);
   });
 
-  it.each(["a", "b", "c", "4f0c-uuid", "x".repeat(40)])("fills the frame with no block outside it (%s)", (seed) => {
-    const blocks = ashlar(seed, 173, 216);
-    expect(blocks.length).toBeGreaterThan(3);
-    for (const b of blocks) {
-      expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.y).toBeGreaterThanOrEqual(0);
-      expect(b.x + b.w).toBeLessThanOrEqual(173);
-      expect(b.y + b.h).toBeLessThanOrEqual(216);
-    }
-    const right = Math.max(...blocks.map((b) => b.x + b.w));
-    const bottom = Math.max(...blocks.map((b) => b.y + b.h));
-    expect(right).toBeGreaterThan(173 - 4);
-    expect(bottom).toBeGreaterThan(216 - 4);
+  it.each(["a", "b", "c", "4f0c-uuid", "x".repeat(40)])("covers the whole frame edge to edge (%s)", (seed) => {
+    const { stones } = ashlar(seed, 173, 168);
+    expect(Math.min(...stones.map((s) => s.x))).toBeLessThanOrEqual(1);
+    expect(Math.min(...stones.map((s) => s.y))).toBeLessThanOrEqual(1);
+    expect(Math.max(...stones.map((s) => s.x + s.w))).toBeGreaterThanOrEqual(173 - 4);
+    expect(Math.max(...stones.map((s) => s.y + s.h))).toBeGreaterThanOrEqual(168 - 4);
   });
 
-  it("never leaves a sliver of a block", () => {
-    for (const seed of ["s1", "s2", "s3", "s4", "s5"]) {
-      for (const b of ashlar(seed, 173, 216)) {
-        expect(b.w).toBeGreaterThanOrEqual(173 * 0.1);
-        expect(b.h).toBeGreaterThanOrEqual(216 * 0.08);
-      }
-    }
+  it("lays small stones on a card and big ones on a hero", () => {
+    const card = ashlar("same", 173, 168).stones.length;
+    const hero = ashlar("same", 173, 168, 1.6).stones.length;
+    expect(card).toBeGreaterThan(30);
+    expect(hero).toBeLessThan(card);
+  });
+
+  it("uses all three palettes across many listings", () => {
+    const palettes = new Set(Array.from({ length: 60 }, (_, i) => ashlar(`id-${i}`, 50, 50).palette));
+    expect(palettes).toEqual(new Set(["base", "pink", "dark"]));
   });
 });

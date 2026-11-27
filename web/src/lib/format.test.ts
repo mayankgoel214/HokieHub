@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ago, daysUntil, dollars, isSoon, keyLine, priceLabel, shortDate } from "./format";
+import { ago, bigDate, daysUntil, departureParts, dollars, priceParts, stayLength, stayMonths, isSoon, keyLine, priceLabel, shortDate } from "./format";
 import type { Listing } from "./types";
 
-const base = { id: "1", title: "t", body: "", status: "OPEN" as const, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true } };
+const base = { id: "1", title: "t", body: "", status: "OPEN" as const, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true, memberSince: "2025-08-20T12:00:00Z" } };
 
 describe("prices", () => {
   it("drops cents on whole dollars and says Free for zero", () => {
@@ -61,5 +61,27 @@ describe("campus calendar", () => {
   it("shows an old listing's date as the Virginia date", () => {
     const now = new Date("2026-11-27T12:00:00Z");
     expect(ago("2026-11-02T02:00:00Z", now)).toBe("Nov 1");
+  });
+});
+
+describe("prototype pieces", () => {
+  it("splits a ride's departure for the big time block, in Blacksburg time", () => {
+    expect(departureParts("2026-12-12T19:00:00Z")).toEqual({ day: "Sat Dec 12", time: "2:00", meridiem: "PM" });
+  });
+
+  it("gives a ticket at face value the face value label, and one below it none", () => {
+    const t = (price: number): Listing => ({ ...base, kind: "TICKET", priceCents: price, details: { sport: "FOOTBALL", opponent: "Clemson", gameOn: "2026-12-01", faceValueCents: 2500 } });
+    expect(priceParts(t(2500))).toEqual({ amount: "$25", unit: " face value" });
+    expect(priceParts(t(1500))).toEqual({ amount: "$15", unit: "" });
+  });
+
+  it("describes a summer sublet the way the prototype does", () => {
+    expect(bigDate("2027-06-01")).toEqual({ big: "Jun 1", sub: "Tuesday, 2027" });
+    expect(stayLength("2027-06-01", "2027-07-31")).toBe("2 months, 60 nights");
+    expect(stayMonths("2027-06-01", "2027-07-31")).toEqual(["Jun", "Jul"]);
+  });
+
+  it("says nights only for a stay under a month", () => {
+    expect(stayLength("2027-06-01", "2027-06-20")).toBe("19 nights");
   });
 });

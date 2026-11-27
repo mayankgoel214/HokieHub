@@ -103,3 +103,59 @@ export function daysUntil(isoDate: string, now: Date = new Date()): number {
   const [y2, m2, d2] = isoDate.split("-").map(Number);
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
 }
+
+/** The amount and what it is per, set apart in the UI: "$650" + "/mo". */
+export function priceParts(l: Listing): { amount: string; unit: string } {
+  const amount = dollars(l.priceCents);
+  if (l.priceCents === 0) return { amount, unit: "" };
+  switch (l.kind) {
+    case "SUBLET":
+      return { amount, unit: "/mo" };
+    case "RIDE":
+      return { amount, unit: l.details.role === "OFFERING" ? "per seat" : "chips in" };
+    case "TICKET":
+      return { amount, unit: l.priceCents === l.details.faceValueCents ? " face value" : "" };
+    case "ITEM":
+      return { amount, unit: l.details.category === "SERVICES" ? "/hr" : "" };
+  }
+}
+
+/** A ride's departure split for the big orange time block: "Fri Dec 12", "2:00", "PM". */
+export function departureParts(iso: string): { day: string; time: string; meridiem: string } {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: CAMPUS }).replace(",", "");
+  const [time, meridiem] = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: CAMPUS }).split(" ");
+  return { day, time, meridiem };
+}
+
+/** Big date ("Jun 1") and its context ("Tuesday, 2027") for the move-in and move-out card. */
+export function bigDate(isoDate: string): { big: string; sub: string } {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return {
+    big: date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+    sub: `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}, ${y}`,
+  };
+}
+
+/** "4 months, 120 nights" for a sublet's span. Months are whole calendar months covered. */
+export function stayLength(startsOn: string, endsOn: string): string {
+  const nights = daysUntil(endsOn, new Date(`${startsOn}T12:00:00-05:00`));
+  const months = Math.floor(nights / 30);
+  const nightsText = `${nights} nights`;
+  if (months < 1) return nightsText;
+  return `${months} ${months === 1 ? "month" : "months"}, ${nightsText}`;
+}
+
+/** Month labels under the stay bar: first and last month of the stay ("Jan", "May"). */
+export function stayMonths(startsOn: string, endsOn: string): [string, string] {
+  const label = (iso: string) => {
+    const [y, m] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  };
+  return [label(startsOn), label(endsOn)];
+}
+
+export function memberSince(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: CAMPUS });
+}

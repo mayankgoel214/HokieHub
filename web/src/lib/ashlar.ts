@@ -1,11 +1,35 @@
 // Ashlar: dressed stone laid in courses, the way Hokie Stone walls are built on campus.
-// Every listing gets its own wall, drawn from its id, so a listing without a photo is still
-// recognisable at a glance and the same listing always looks the same.
+// Every listing (and every member) gets its own stretch of wall, drawn from its id, so a
+// listing without a photo is still recognisable and the same listing always looks the same.
+// Pure: no DOM, so it renders on the server and is unit-tested.
 
-export type Block = { x: number; y: number; w: number; h: number; tone: Tone };
-export type Tone = "light" | "mid" | "pink" | "dark";
+export type Palette = "base" | "pink" | "dark";
 
-/** mulberry32: tiny, fast, good enough for pictures. Seeded from a string hash. */
+export type Stone = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fill: string;
+  /** a pale top-left edge, as light catches a dressed face */
+  lit: boolean;
+  /** a faint bottom-right shadow, as on a recessed joint */
+  shaded: boolean;
+};
+
+export type Wall = { mortar: string; palette: Palette; stones: Stone[] };
+
+/** Weighted tones read from Hokie Stone: greys, tans, the pink, and the odd dark stone. */
+const TONES: Record<Palette, [string, number][]> = {
+  base: [["#D7D2CB", 30], ["#E4DED5", 20], ["#C9AFA6", 12], ["#CDC4B9", 16], ["#BFB5AA", 10], ["#DDD3CA", 8], ["#A89C93", 6], ["#8E7A76", 3], ["#B9A49A", 5]],
+  pink: [["#C9AFA6", 26], ["#D7C3BA", 18], ["#D7D2CB", 18], ["#E4DED5", 12], ["#BBA096", 10], ["#CDC4B9", 8], ["#9C8079", 3]],
+  dark: [["#BFB5AA", 22], ["#A89C93", 16], ["#CDC4B9", 18], ["#D7D2CB", 14], ["#8E8580", 8], ["#C9AFA6", 8], ["#7B706B", 4]],
+};
+
+export const MORTAR = "#EFEAE3";
+const COURSES = [13, 17, 21, 26, 31, 38];
+
+/** mulberry32 seeded from a string hash: tiny, fast, good enough for pictures. */
 export function seededRandom(seed: string): () => number {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i++) {
@@ -21,33 +45,68 @@ export function seededRandom(seed: string): () => number {
   };
 }
 
-/**
- * Courses of varying height; within a course, blocks of varying width that always end flush
- * with the wall's edge. A mortar gap separates every block. Tones lean light, with the odd pink
- * and dark stone, which is what the real walls look like.
- */
-export function ashlar(seed: string, width: number, height: number, gap = 3): Block[] {
-  const rand = seededRandom(seed);
-  const blocks: Block[] = [];
-  let y = 0;
-  while (y < height) {
-    let h = Math.round(height * (0.14 + rand() * 0.16));
-    if (height - (y + h) < height * 0.1) h = height - y; // no sliver course at the bottom
-    let x = 0;
-    while (x < width) {
-      let w = Math.round(width * (0.18 + rand() * 0.34));
-      if (width - (x + w) < width * 0.12) w = width - x; // no sliver block at the edge
-      blocks.push({ x, y, w: Math.max(w - gap, 1), h: Math.max(h - gap, 1), tone: pickTone(rand()) });
-      x += w;
-    }
-    y += h;
+function pick(rand: () => number, tones: [string, number][]): string {
+  const total = tones.reduce((sum, [, w]) => sum + w, 0);
+  let t = rand() * total;
+  for (const [colour, w] of tones) {
+    t -= w;
+    if (t < 0) return colour;
   }
-  return blocks;
+  return tones[0][0];
 }
 
-function pickTone(r: number): Tone {
-  if (r < 0.5) return "light";
-  if (r < 0.8) return "mid";
-  if (r < 0.93) return "pink";
-  return "dark";
+/**
+ * Random-height courses; within a course, stones of random length, now and then split into two
+ * stacked or side by side, each nudged a fraction of a pixel so the joints are not ruler-straight.
+ * Courses and the first stone of each start off the frame, so edges are always cut stone.
+ * `scale` makes stones bigger (a hero) or smaller (an avatar).
+ */
+export function ashlar(seed: string, width: number, height: number, scale = 1): Wall {
+  const rand = seededRandom(seed);
+  const r0 = rand();
+  const palette: Palette = r0 < 0.62 ? "base" : r0 < 0.84 ? "pink" : "dark";
+  const tones = TONES[palette];
+  const gap = Math.max(1.2, 2.2 * scale);
+  const stones: Stone[] = [];
+
+  const lay = (x: number, y: number, w: number, h: number) => {
+    const jx = (rand() - 0.5) * 1.6 * scale;
+    const jy = (rand() - 0.5) * 1.6 * scale;
+    stones.push({
+      x: round(x + jx),
+      y: round(y + jy),
+      w: round(Math.max(1, w - gap)),
+      h: round(Math.max(1, h - gap)),
+      fill: pick(rand, tones),
+      lit: rand() < 0.55,
+      shaded: rand() < 0.35,
+    });
+  };
+
+  let y = -rand() * 12 * scale;
+  while (y < height) {
+    const course = COURSES[Math.floor(rand() * COURSES.length)] * scale * (0.92 + rand() * 0.2);
+    let x = -rand() * 34 * scale;
+    while (x < width) {
+      const w = course * (0.85 + rand() * 2.3);
+      if (rand() < 0.2 && course > 18 * scale) {
+        const a = 0.38 + rand() * 0.24;
+        lay(x, y, w, course * a);
+        lay(x, y + course * a, w, course * (1 - a));
+      } else if (rand() < 0.12) {
+        const b = 0.4 + rand() * 0.2;
+        lay(x, y, w * b, course);
+        lay(x + w * b, y, w * (1 - b), course);
+      } else {
+        lay(x, y, w, course);
+      }
+      x += w;
+    }
+    y += course;
+  }
+  return { mortar: MORTAR, palette, stones };
+}
+
+function round(n: number): number {
+  return Math.round(n * 10) / 10;
 }

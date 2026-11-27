@@ -15,8 +15,9 @@ async function get<T>(path: string): Promise<Result<T>> {
   }
 }
 
-export function feed(params: { kind?: Kind; q?: string }): Promise<Result<Listing[]>> {
+export function feed(params: { kind?: Kind; q?: string; size?: number }): Promise<Result<Listing[]>> {
   const search = new URLSearchParams();
+  if (params.size) search.set("size", String(params.size));
   if (params.kind) search.set("kind", params.kind);
   if (params.q) search.set("q", params.q);
   return get<Listing[]>(`/api/public/listings?${search}`);

@@ -9,6 +9,13 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Phone-first web app in Ashlar: feed, lanes, search, detail with the safety note.
 - [x] Docker Compose for the whole stack, demo profile, CI workflow (not yet run on GitHub).
 
+## Plan 1b: screens match the Ashlar prototype (done 27 Nov 2026)
+- [x] Stone walls rebuilt to the prototype: small coursed stones, split stones, nine weighted tones per palette, lit and shaded edges, grain. Still pure and unit-tested.
+- [x] Home: "Leaving soon" timetable of the next three rides (fetched separately so a busy market never hides them), "Fresh today" cards with price units and ticket stubs.
+- [x] Lanes and search show rides as a timetable by departure, everything else as cards.
+- [x] Detail: big move-in and move-out card (or departure, or game day), fact rows, Verified Hokie badge with member since, the safety box, a fixed Message bar.
+- Left out on purpose: save hearts and share, because neither feature exists yet.
+
 ## Plan 2: sign in and post (needs Mayank: a new Supabase project)
 - Supabase project with "Confirm email" on, email OTP only, and the `@vt.edu` rule also set as a sign-up hook so a Gmail address never gets a code.
 - First real sign-in confirms the `amr` method names (decision 3, unverified).

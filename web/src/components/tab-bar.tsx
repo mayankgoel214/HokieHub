@@ -1,39 +1,39 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "@/components/icon";
 
-const TABS = [
-  { href: "/", label: "Home", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" },
-  { href: "/search", label: "Search", icon: "M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.3-2.2L21 21" },
-  { href: "/chats", label: "Chats", icon: "M4 5h16v11H8l-4 4z" },
-  { href: "/you", label: "You", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0" },
-];
-
-function Tab({ href, label, icon }: (typeof TABS)[number]) {
+function Tab({ href, label, icon, on }: { href: string; label: string; icon: IconName; on: boolean }) {
   return (
-    <Link href={href} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] text-ink-muted">
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-        <path d={icon} />
-      </svg>
+    <Link
+      href={href}
+      aria-current={on ? "page" : undefined}
+      className={`flex h-[46px] flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${on ? "text-maroon" : "text-ink-muted"}`}
+    >
+      <Icon name={icon} strokeWidth={on ? 2.2 : 1.8} />
       {label}
     </Link>
   );
 }
 
+/** Hidden on a listing, where the Message bar takes its place (as in the prototype). */
 export function TabBar() {
+  const path = usePathname();
+  if (path.startsWith("/listings/")) return null;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[env(safe-area-inset-bottom)]" aria-label="Main">
-      <div className="mx-auto flex max-w-[480px] items-end">
-        <Tab {...TABS[0]} />
-        <Tab {...TABS[1]} />
-        <Link href="/post" className="-mt-5 flex flex-1 flex-col items-center gap-0.5 pb-2 text-[11px] text-ink" aria-label="Post a listing">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-orange text-ink shadow-[0_2px_0_var(--color-maroon-deep)]">
-            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[max(env(safe-area-inset-bottom),12px)]" aria-label="Main">
+      <div className="mx-auto grid max-w-[480px] grid-cols-5 px-1.5 pt-1.5">
+        <Tab href="/" label="Home" icon="home" on={path === "/"} />
+        <Tab href="/search" label="Search" icon="search" on={path === "/search"} />
+        <Link href="/post" className="flex h-[46px] flex-col items-center justify-center text-[11px] font-semibold text-ink-muted" aria-label="Post a listing">
+          <span className="-mt-[18px] grid h-[52px] w-[52px] place-items-center rounded-full bg-orange text-ink shadow-[0_0_0_5px_var(--color-surface),0_8px_18px_-6px_rgba(181,71,0,.6)]">
+            <Icon name="plus" className="h-[26px] w-[26px]" strokeWidth={2.4} />
           </span>
-          Post
+          <span className={path === "/post" ? "text-maroon" : undefined}>Post</span>
         </Link>
-        <Tab {...TABS[2]} />
-        <Tab {...TABS[3]} />
+        <Tab href="/chats" label="Chats" icon="chat" on={path === "/chats"} />
+        <Tab href="/you" label="You" icon="user" on={path === "/you"} />
       </div>
     </nav>
   );

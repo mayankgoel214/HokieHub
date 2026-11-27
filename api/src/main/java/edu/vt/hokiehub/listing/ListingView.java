@@ -16,7 +16,8 @@ public record ListingView(
         Owner owner,
         Details details) {
 
-    public record Owner(UUID id, String displayName, boolean verifiedVt) {}
+    /** memberSince lets a student judge a stranger: a week-old account selling a sublet is a warning sign. */
+    public record Owner(UUID id, String displayName, boolean verifiedVt, Instant memberSince) {}
 
     public sealed interface Details {}
     public record SubletDetails(String area, LocalDate startsOn, LocalDate endsOn, int bedrooms, boolean furnished) implements Details {}
@@ -33,7 +34,7 @@ public record ListingView(
             default -> throw new IllegalStateException("Unknown listing kind " + l.getClass());
         };
         // Every member passed VtMemberTokenValidator, so every owner is a verified VT address.
-        Owner owner = new Owner(l.getOwner().getId(), l.getOwner().getDisplayName(), true);
+        Owner owner = new Owner(l.getOwner().getId(), l.getOwner().getDisplayName(), true, l.getOwner().getJoinedAt());
         return new ListingView(l.getId(), l.kind(), l.getTitle(), l.getBody(), l.getPriceCents(),
                 l.getStatus(), l.getCreatedAt(), owner, details);
     }
