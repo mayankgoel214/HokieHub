@@ -22,6 +22,10 @@ public final class ApiProblems {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Some details need fixing.", errors);
     }
 
+    public static ErrorResponseException tooFast(String detail) {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, detail, null);
+    }
+
     public static ErrorResponseException conflict(String detail) {
         return problem(HttpStatus.CONFLICT, detail, null);
     }
