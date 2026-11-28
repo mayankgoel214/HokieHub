@@ -14,8 +14,8 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 ## 3. A member is a proven `@vt.edu` inbox, checked by the API on every request
 **Proposed, built.** The API refuses a token unless the email is exactly `local@vt.edu` (no subdomains such as `cs.vt.edu`, no lookalikes), the session is not anonymous, and the token's `amr` claim records a method that sent a code or link to the inbox (`otp`, `magiclink`, `email/signup`). Sign in is by emailed code only.
 **Why:** v1 claimed verified accounts while anyone could sign up as an address they did not own (research 02).
-**Unverified:** the exact `amr` method names Supabase records for email codes and magic links come from Supabase's docs example and its open-source Auth server, not from a live project. The allowed list is config, and the first real sign-in against a Supabase project must confirm it.
-**Known gap (review, 27 Nov):** `amr` records how someone signed in, not that the email now in the token was confirmed. If Supabase allowed an email change without confirmation, a person could sign in with Gmail by code and then switch to someone else's `@vt.edu` address. Supabase also writes `otp` for SMS codes. So Plan 2 must (a) set "Confirm email" and "Secure email change" on and the phone provider off, written down as required settings, and (b) add a custom access-token hook that puts a confirmed-email flag in the token, which the API then requires. Until then nothing signs in, so nothing is exposed.
+**Verified 28 Nov 2026 against local Supabase:** signing in with an emailed code records `amr` method `otp`, and tokens are signed ES256. (Spring's decoder accepted only RS256 by default and refused every real token until ES256 was allowed; `SupabaseKeySetTest` now guards it.)
+**Gap closed 28 Nov 2026:** `amr` records how someone signed in, not that the email now in the token was confirmed. Two Supabase Auth hooks (`supabase/migrations/20261128000000_hokiehub_auth_hooks.sql`) now (a) refuse any sign-up that is not exactly `local@vt.edu` before a code is sent, and (b) stamp every token with `hh_email_confirmed`, which the API requires. Required project settings, already set in `supabase/config.toml`: email confirmations on, secure changes on, phone sign-up off, anonymous sign-in off. The real project must use the same hooks and settings.
 **Gave up:** alumni and other schools' students. `cs.vt.edu` style addresses are refused until someone needs them.
 
 ## 4. No money moves through HokieHub
@@ -48,3 +48,12 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Proposed, built.** Anyone can read the feed and a listing. Posting, messaging and changing need a member token. Members' emails are never returned by the API, only a display name.
 **Why:** people evaluating the project from outside VT can see it working, and a student can look before signing in. Sublets show an area, never a street address.
 **Open:** whether Mayank prefers a members-only feed for privacy. Easy to switch: one line in `SecurityConfig`.
+
+## 10. Local Supabase for development
+**Decided by Claude (delegated), 28 Nov 2026.** Sign-in runs against a local Supabase stack (`supabase start`, ports 5632x so it never collides with Lobby's 5432x or Tyushan's 5532x), with only the database, auth, gateway and test inbox running. Codes arrive in the local inbox at http://127.0.0.1:56324, never a real mailbox. The signing key is generated locally and gitignored.
+**Why:** sign-in and posting can be built and tested end to end today, with no account and no money, and the hooks and settings are the same files the real project will use.
+**Still needs Mayank:** the real Supabase project, its email sender (Supabase's built-in sender is rate limited and not for production), and the same two hooks enabled there.
+
+## 11. Sign in with a 6 digit code, not a link
+**Proposed, built.** The email carries a code typed into the app, never a magic link.
+**Why:** a link opens in the mail app's own browser on a phone, not the one the student started in, so it loses the half-written listing and signs in the wrong browser.

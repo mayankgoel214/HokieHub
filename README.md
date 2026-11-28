@@ -11,8 +11,9 @@ Not affiliated with Virginia Tech.
 ## Run it
 
 ```bash
+supabase start                   # local sign-in; codes arrive at http://127.0.0.1:56324
 docker compose up --build        # Postgres, Redis and the API with demo listings
-cd web && pnpm install && pnpm dev
+cd web && cp .env.example .env.local && pnpm install && pnpm dev
 ```
 
 | | |
@@ -30,7 +31,7 @@ cd web && pnpm test && pnpm typecheck && pnpm lint
 
 ## Design notes
 
-**Membership is enforced by the API, not the sign-in page.** A token passes only if its email is exactly `local@vt.edu` (no `cs.vt.edu`, no `vt.edu.evil.com`), the session is not anonymous, and its `amr` claim records a method that sent a code to the inbox. A password alone proves nothing about the address. The integration tests sign real RS256 tokens and run them through the production validator chain, so a Gmail token signed by the trusted key is still refused.
+**Membership is enforced three times, not by the sign-in page.** A Supabase hook refuses any sign-up that is not exactly `@vt.edu` before a code is ever sent, a second hook stamps each token with whether its email was confirmed, and the API checks it all again. A token passes only if its email is exactly `local@vt.edu` (no `cs.vt.edu`, no `vt.edu.evil.com`), the session is not anonymous, and its `amr` claim records a method that sent a code to the inbox. A password alone proves nothing about the address. The integration tests sign real RS256 tokens and run them through the production validator chain, so a Gmail token signed by the trusted key is still refused.
 
 **Four kinds, one feed.** Sublets, tickets, rides and market items share a base row and keep their own columns NOT NULL in their own table (JPA JOINED inheritance). One feed and one search span all four.
 

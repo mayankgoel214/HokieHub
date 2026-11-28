@@ -23,14 +23,20 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Submits through a server action so the token never reaches the browser; 10 second timeout; the API's 422 errors land on the same fields.
 - Until sign-in exists the API answers 401 and the flow says so, keeping the listing on screen.
 
-## Plan 2: sign in and post (needs Mayank: a new Supabase project)
-- Supabase project with "Confirm email" on, email OTP only, and the `@vt.edu` rule also set as a sign-up hook so a Gmail address never gets a code.
-- First real sign-in confirms the `amr` method names (decision 3, unverified).
-- Close the email-change gap in decision 3: required Supabase settings plus a custom access-token hook carrying a confirmed-email claim, with a test.
+## Plan 2a: sign in, locally (done 28 Nov 2026)
+- [x] Local Supabase with the VT-only sign-up hook and the confirmed-email token hook (decision 3 gap closed).
+- [x] Emailed 6 digit code sign-in on the phone; the post screen asks to sign in first and returns there.
+- [x] API accepts Supabase's ES256 tokens (it refused them before; caught by sending a real token).
+- [x] A real listing posted end to end: code, token, API checks, saved, shown in the feed.
+
+## Plan 2b: the real project (needs Mayank: a new Supabase project)
+- Create the project, apply `supabase/migrations`, enable both hooks, copy the auth settings from `supabase/config.toml` (10 minute codes, confirmations on, phone and anonymous off), and set up an email sender.
+- Turn on Turnstile or hCaptcha for sign-in, so guessing a 6 digit code from many IPs is impractical (security review, 28 Nov).
+- Keep the API refusing password-only tokens: someone could pre-register a password account for a student's address, and that check is what stops it (security review).
+- Serve the JWKS and issuer over https, and set `site_url` and redirect URLs to the real domain.
 - Listings whose game, ride or sublet end has passed leave the feed on their own (a scheduled job, no one has to open a screen).
 - A database check that every listing has exactly its own kind's details row (review finding, cannot happen through the API today).
 - A test against a real Supabase-signed (ES256) token, since the current tests sign RS256 locally.
-- Read the Supabase session in `web/src/lib/session.ts` (the one seam the post flow is waiting on).
 - My listings: mark pending, closed, delete.
 - Labelled demo account for reviewers outside VT, credentials server-side only (a v1 lesson).
 

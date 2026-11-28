@@ -27,7 +27,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestTokens {
 
-    public static final String ISSUER = "http://127.0.0.1:54321/auth/v1";
+    public static final String ISSUER = "http://127.0.0.1:56321/auth/v1";
     private static final RSAKey KEY = generate();
 
     @Bean
@@ -54,6 +54,7 @@ public class TestTokens {
                 .claim("email", email)
                 .claim("role", "authenticated")
                 .claim("is_anonymous", false)
+                .claim("hh_email_confirmed", true)
                 .claim("amr", List.of(Map.of("method", method, "timestamp", 1_764_000_000L)))
                 .issueTime(new Date())
                 .expirationTime(new Date(System.currentTimeMillis() + 3_600_000))

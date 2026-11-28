@@ -16,3 +16,8 @@ api/target/
 *.class
 
 .DS_Store
+
+# local Supabase signing key (dev only, never commit a private key)
+supabase/signing_keys.json
+supabase/.branches
+supabase/.temp

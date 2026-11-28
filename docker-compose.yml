@@ -20,7 +20,11 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
-      SUPABASE_URL: ${SUPABASE_URL:-http://127.0.0.1:54321}
+      # Tokens say they come from 127.0.0.1 (what the browser used); the container fetches the
+      # public keys through host.docker.internal, because 127.0.0.1 inside it is itself.
+      SUPABASE_URL: ${SUPABASE_URL:-http://127.0.0.1:56321}
+      SUPABASE_INTERNAL_URL: ${SUPABASE_INTERNAL_URL:-http://host.docker.internal:56321}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3100
     ports: ["8080:8080"]
 volumes:
   db: {}

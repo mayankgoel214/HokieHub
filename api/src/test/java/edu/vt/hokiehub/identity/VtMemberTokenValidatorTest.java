@@ -63,7 +63,7 @@ class VtMemberTokenValidatorTest {
 
     @Test
     void refusesATokenWithNoAuthenticationMethods() {
-        Jwt jwt = base().claim("email", "hokie@vt.edu").build();
+        Jwt jwt = base().claim("email", "hokie@vt.edu").claim("hh_email_confirmed", true).build();
         assertThat(validator.validate(jwt).hasErrors()).isTrue();
     }
 
@@ -71,15 +71,35 @@ class VtMemberTokenValidatorTest {
     void acceptsWhenAnyRecordedMethodProvesTheInbox() {
         Jwt jwt = base()
                 .claim("email", "hokie@vt.edu")
+                .claim("hh_email_confirmed", true)
                 .claim("amr", List.of(Map.of("method", "password"), Map.of("method", "otp")))
                 .build();
         assertThat(validator.validate(jwt).hasErrors()).isFalse();
+    }
+
+    @Test
+    void refusesATokenWhoseEmailWasNeverConfirmed() {
+        // Closes the gap the first review found: amr says how someone signed in, not that the
+        // address now in the token was proven. Supabase's access-token hook stamps that.
+        Jwt jwt = base()
+                .claim("email", "victim@vt.edu")
+                .claim("amr", List.of(Map.of("method", "otp")))
+                .claim("hh_email_confirmed", false)
+                .build();
+        assertThat(validator.validate(jwt).hasErrors()).isTrue();
+    }
+
+    @Test
+    void refusesATokenFromAProjectWithoutTheHook() {
+        Jwt jwt = base().claim("email", "hokie@vt.edu").claim("amr", List.of(Map.of("method", "otp"))).build();
+        assertThat(validator.validate(jwt).hasErrors()).isTrue();
     }
 
     static Jwt token(String email, String method, boolean anonymous) {
         return base()
                 .claim("email", email)
                 .claim("is_anonymous", anonymous)
+                .claim("hh_email_confirmed", true)
                 .claim("amr", List.of(Map.of("method", method, "timestamp", 1_764_000_000)))
                 .build();
     }

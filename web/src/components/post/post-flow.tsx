@@ -172,8 +172,8 @@ function BannerNote({ banner }: { banner: NonNullable<Banner> }) {
   if (banner.tone === "signin") {
     return (
       <div role="status" className="mb-3 rounded-[var(--radius-card)] bg-stone-200 p-3 text-[13.5px] leading-snug text-ink">
-        <b className="block text-[15px]">Sign in with your @vt.edu email to post.</b>
-        Your listing passed every check and is still here. Sign-in turns on once the Supabase project is set up.
+        <b className="block text-[15px]">Your sign-in has expired.</b>
+        Your listing is still here. <Link href="/you" target="_blank" className="font-semibold text-maroon underline">Sign in again</Link> in a new tab, then press Post.
       </div>
     );
   }

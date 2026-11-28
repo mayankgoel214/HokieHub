@@ -21,10 +21,11 @@ Read [docs/brief.md](docs/brief.md) first, then [docs/decisions.md](docs/decisio
 No JDK is installed on this Mac on purpose (nothing global). Java builds and tests run in Docker:
 
 ```bash
-docker compose up -d db redis                # Postgres + Redis for local dev
+supabase start                               # local sign-in (ports 5632x); codes land at http://127.0.0.1:56324
+docker compose up -d --build                 # Postgres, Redis and the API (demo listings)
 scripts/mvn.sh test                          # unit tests in a Java 25 container
 scripts/mvn.sh verify                        # adds Testcontainers integration tests
-cd web && pnpm install && pnpm dev           # http://localhost:3000
+cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
 ## Earlier version: reference only
@@ -33,6 +34,8 @@ cd web && pnpm install && pnpm dev           # http://localhost:3000
 - `main` still holds v1 and Vercel deploys from it. Do not push `rebuild` or merge into `main` until Mayank says so.
 
 ## Rules that must not break
+- A member is a token that passes every check in `VtMemberTokenValidator`, including `hh_email_confirmed` from the Supabase hook. Never loosen one without a decision.
+- `supabase/signing_keys.json` is a private key. It stays gitignored.
 - Never print or commit secrets. Keys live in `.env.local` (gitignored).
 - Every write endpoint goes through one ownership check in the service layer.
 - No money moves through the app. Students pay each other off platform.

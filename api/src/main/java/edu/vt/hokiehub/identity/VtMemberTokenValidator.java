@@ -13,10 +13,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 /**
  * Only a person who proved they control a Virginia Tech inbox is a member.
  *
- * <p>Three checks, all on claims Supabase signs: the email is exactly {@code local@vt.edu} (no
- * subdomains, no lookalikes), the session is not anonymous, and at least one authentication method
- * in {@code amr} is one that sends a code or link to the inbox. A password on its own proves
- * nothing about the address, which is the hole v1 had.
+ * <p>Four checks, all on claims Supabase signs: the email is exactly {@code local@vt.edu} (no
+ * subdomains, no lookalikes), the session is not anonymous, at least one authentication method in
+ * {@code amr} sends a code or link to the inbox (a password alone proves nothing, v1's hole), and
+ * {@code hh_email_confirmed} is true. That last claim comes from HokieHub's access-token hook
+ * (supabase/migrations), because {@code amr} records how someone signed in, not that the address
+ * now in the token was proven, which matters if an email change ever skipped confirmation.
  */
 public final class VtMemberTokenValidator implements OAuth2TokenValidator<Jwt> {
 
@@ -38,6 +40,9 @@ public final class VtMemberTokenValidator implements OAuth2TokenValidator<Jwt> {
             return OAuth2TokenValidatorResult.failure(NOT_A_MEMBER);
         }
         if (Boolean.TRUE.equals(jwt.getClaim("is_anonymous"))) {
+            return OAuth2TokenValidatorResult.failure(NOT_A_MEMBER);
+        }
+        if (!Boolean.TRUE.equals(jwt.getClaim("hh_email_confirmed"))) {
             return OAuth2TokenValidatorResult.failure(NOT_A_MEMBER);
         }
         if (!provedTheInbox(jwt.getClaim("amr"))) {

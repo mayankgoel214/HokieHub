@@ -9,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
@@ -35,7 +36,19 @@ public class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(AuthProperties auth) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(auth.jwkSetUri()).build();
+        return decoderFor(auth);
+    }
+
+    /**
+     * Supabase signs with ES256 (its asymmetric keys); Spring's key-set decoder accepts only RS256
+     * unless told otherwise, and refused every real token until this was set. RS256 stays allowed
+     * for projects that use RSA keys. HS256 (a shared secret) is deliberately not accepted.
+     */
+    static NimbusJwtDecoder decoderFor(AuthProperties auth) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(auth.jwkSetUri())
+                .jwsAlgorithm(SignatureAlgorithm.ES256)
+                .jwsAlgorithm(SignatureAlgorithm.RS256)
+                .build();
         decoder.setJwtValidator(TokenRules.forProperties(auth));
         return decoder;
     }
