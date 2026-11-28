@@ -1,11 +1,15 @@
 -- Demo data, loaded only with the 'demo' profile, never in production.
 -- Invented people with clearly-labelled names, so nobody mistakes them for real students.
 -- Dates are relative to the day it loads, so the demo never shows a ride that already left.
+-- Repeatable (R__), not a numbered migration: it runs after every numbered one, so new schema
+-- migrations are never blocked by it, and "on conflict do nothing" makes re-running it harmless.
+-- (It was V1000 once, which made Flyway refuse V3 on any database that had the demo loaded.)
 insert into members (id, email, display_name) values
   ('00000000-0000-4000-8000-00000000d001', 'hokiehub.demo.jordan@vt.edu', 'Jordan (demo)'),
   ('00000000-0000-4000-8000-00000000d002', 'hokiehub.demo.priya@vt.edu',  'Priya (demo)'),
   ('00000000-0000-4000-8000-00000000d003', 'hokiehub.demo.marcus@vt.edu', 'Marcus (demo)'),
-  ('00000000-0000-4000-8000-00000000d004', 'hokiehub.demo.elena@vt.edu',  'Elena (demo)');
+  ('00000000-0000-4000-8000-00000000d004', 'hokiehub.demo.elena@vt.edu',  'Elena (demo)')
+on conflict do nothing;
 
 insert into listings (id, owner_id, kind, title, body, price_cents, search_words, created_at, updated_at) values
   ('00000000-0000-4000-8000-0000000a0001', '00000000-0000-4000-8000-00000000d001', 'SUBLET', 'Spring sublet at The Edge, 1 of 4',
@@ -31,17 +35,22 @@ insert into listings (id, owner_id, kind, title, body, price_cents, search_words
    'sublet sublease lease room apartment housing Downtown Blacksburg furnished', now() - interval '6 hours', now() - interval '6 hours'),
   ('00000000-0000-4000-8000-0000000a0008', '00000000-0000-4000-8000-00000000d004', 'ITEM', 'Trek FX 2 hybrid bike',
    'Medium frame, new tires in September, lock included. Handles the hills to Prices Fork fine.', 22000,
-   'bike bicycle scooter', now() - interval '9 hours', now() - interval '9 hours');
+   'bike bicycle scooter', now() - interval '9 hours', now() - interval '9 hours')
+on conflict do nothing;
 
 insert into sublet_details values
   ('00000000-0000-4000-8000-0000000a0001', 'The Edge', current_date + 45, current_date + 165, 1, true),
-  ('00000000-0000-4000-8000-0000000a0007', 'Downtown Blacksburg', current_date + 180, current_date + 250, 2, true);
+  ('00000000-0000-4000-8000-0000000a0007', 'Downtown Blacksburg', current_date + 180, current_date + 250, 2, true)
+on conflict do nothing;
 insert into ride_details values
   ('00000000-0000-4000-8000-0000000a0002', 'OFFERING', 'Blacksburg', 'Tysons, NoVA', date_trunc('day', now()) + interval '2 days 19 hours', 3),
-  ('00000000-0000-4000-8000-0000000a0006', 'LOOKING', 'Blacksburg', 'Roanoke airport (ROA)', date_trunc('day', now()) + interval '9 days 10 hours', 1);
+  ('00000000-0000-4000-8000-0000000a0006', 'LOOKING', 'Blacksburg', 'Roanoke airport (ROA)', date_trunc('day', now()) + interval '9 days 10 hours', 1)
+on conflict do nothing;
 insert into ticket_details values
-  ('00000000-0000-4000-8000-0000000a0003', 'MENS_BASKETBALL', 'Duke', current_date + 12, 1500);
+  ('00000000-0000-4000-8000-0000000a0003', 'MENS_BASKETBALL', 'Duke', current_date + 12, 1500)
+on conflict do nothing;
 insert into item_details values
   ('00000000-0000-4000-8000-0000000a0004', 'KITCHEN', 'GOOD'),
   ('00000000-0000-4000-8000-0000000a0005', 'SERVICES', 'NOT_APPLICABLE'),
-  ('00000000-0000-4000-8000-0000000a0008', 'BIKES', 'GOOD');
+  ('00000000-0000-4000-8000-0000000a0008', 'BIKES', 'GOOD')
+on conflict do nothing;

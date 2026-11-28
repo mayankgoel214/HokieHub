@@ -30,7 +30,10 @@ import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
@@ -49,6 +52,7 @@ class LiveChatIT {
     RestClient api;
     WebSocketStompClient stomp;
     String seller, buyer, stranger;
+    UUID buyerId;
     String conversation;
 
     @BeforeEach
@@ -58,7 +62,8 @@ class LiveChatIT {
         stomp = new WebSocketStompClient(new StandardWebSocketClient());
         stomp.setMessageConverter(new JacksonJsonMessageConverter());
         seller = token("seller");
-        buyer = token("buyer");
+        buyerId = UUID.randomUUID();
+        buyer = TestTokens.member(buyerId, "buyer" + buyerId.toString().substring(0, 6) + "@vt.edu");
         stranger = token("stranger");
         for (String t : new String[] {seller, buyer, stranger}) {
             api.get().uri("/api/me").header("Authorization", "Bearer " + t).retrieve().toBodilessEntity();
@@ -185,5 +190,43 @@ class LiveChatIT {
         });
         Thread.sleep(500);
         assertThat(session.isConnected()).isFalse();
+    }
+
+    /**
+     * Review finding: only SEND was refused, but a client MESSAGE frame is routed the same way, so
+     * a member could push a forged, unsaved, unlimited message onto someone else's screen.
+     */
+    @Test
+    void aForgedMessageFrameNeverReachesAnotherStudent() throws Exception {
+        BlockingQueue<Map<String, Object>> buyerInbox = inbox(connect(buyer));
+        BlockingQueue<String> frames = new LinkedBlockingQueue<>();
+        WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
+        handshake.setOrigin("http://localhost:3100");
+        WebSocketSession raw = new StandardWebSocketClient().execute(new TextWebSocketHandler() {
+            @Override
+            protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+                frames.add(message.getPayload());
+            }
+        }, handshake, java.net.URI.create("ws://localhost:" + port + "/ws")).get(5, TimeUnit.SECONDS);
+        raw.sendMessage(new TextMessage("CONNECT\naccept-version:1.2\nAuthorization:Bearer " + seller + "\n\n\0"));
+        assertThat(frames.poll(5, TimeUnit.SECONDS)).startsWith("CONNECTED");
+        String forged = "{\"id\":\"" + UUID.randomUUID() + "\",\"conversationId\":\"" + conversation
+                + "\",\"senderId\":\"" + UUID.randomUUID() + "\",\"body\":\"pay the deposit to this Venmo\",\"sentAt\":\"2026-11-28T12:00:00Z\"}";
+        for (String command : new String[] {"MESSAGE", "SEND"}) {
+            if (!raw.isOpen()) break;
+            raw.sendMessage(new TextMessage(command + "\ndestination:/user/" + buyerId + "/queue/messages\ncontent-type:application/json\n\n" + forged + "\0"));
+        }
+        assertThat(buyerInbox.poll(1500, TimeUnit.MILLISECONDS)).isNull();
+        if (raw.isOpen()) raw.close();
+    }
+
+    /** Review finding: a socket kept receiving after its sign-in expired. Now it gets nothing. */
+    @Test
+    void aSocketWhoseSignInExpiredStopsReceiving() throws Exception {
+        String shortLived = TestTokens.memberExpiringIn(buyerId, "buyer" + buyerId.toString().substring(0, 6) + "@vt.edu", 2);
+        BlockingQueue<Map<String, Object>> expiringInbox = inbox(connect(shortLived));
+        Thread.sleep(3000);
+        send(seller, "after expiry");
+        assertThat(expiringInbox.poll(1500, TimeUnit.MILLISECONDS)).isNull();
     }
 }

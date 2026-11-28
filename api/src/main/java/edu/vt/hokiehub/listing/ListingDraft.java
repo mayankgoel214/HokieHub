@@ -23,9 +23,12 @@ import java.time.LocalDate;
 })
 public sealed interface ListingDraft {
 
-    /** Strips before validation sees it, so "  ab  " fails @Size instead of the database (a 500). */
+    /**
+     * Strips before validation sees it, so "  ab  " fails @Size instead of the database (a 500).
+     * Null bytes are removed too: Postgres text cannot hold them and would answer with a 500.
+     */
     static String clean(String s) {
-        return s == null ? null : s.strip();
+        return s == null ? null : s.replace(String.valueOf((char) 0), "").strip();
     }
 
     String title();

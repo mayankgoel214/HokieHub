@@ -37,3 +37,16 @@ export type Listing =
   | (Base & { kind: "TICKET"; details: TicketDetails })
   | (Base & { kind: "RIDE"; details: RideDetails })
   | (Base & { kind: "ITEM"; details: ItemDetails });
+
+// Mirrors ChatViews in the API (api/src/main/java/edu/vt/hokiehub/chat/ChatViews.java).
+export type ChatMessage = { id: string; conversationId: string; senderId: string; body: string; sentAt: string };
+export type Conversation = {
+  id: string;
+  listing: { id: string; title: string; kind: Kind; status: Status };
+  other: { id: string; displayName: string };
+  role: "ASKER" | "OWNER";
+  lastMessage: { body: string; sentAt: string; mine: boolean } | null;
+  unread: boolean;
+  createdAt: string;
+};
+export type Thread = { conversation: Conversation; messages: ChatMessage[] };

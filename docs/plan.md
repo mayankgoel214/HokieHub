@@ -40,10 +40,14 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - My listings: mark pending, closed, delete.
 - Labelled demo account for reviewers outside VT, credentials server-side only (a v1 lesson).
 
-## Plan 3: messaging
-- One conversation per listing and pair of members. Messages stored in Postgres, delivered live over WebSockets (Spring STOMP), with a test for ordering and for a member reading a chat they are not in.
-- Rate limits in Redis (posting and messaging), so a scammer cannot blast every sublet.
-- Report and block.
+## Plan 3: messaging (done 28 Nov 2026, except report and block)
+- [x] One conversation per listing and asker, stored in Postgres; outsiders get 404; a trigger refuses messages from outside the conversation.
+- [x] Live delivery over WebSockets (STOMP), fanned out through Redis so it works with several API instances. Tested with real sockets, and live between two signed-in test students.
+- [x] Redis rate limits: 20 messages a minute, 30 new conversations an hour.
+- [x] Chats tab with unread dots, a thread with the safety note for the deal's kind, catch-up after a reconnect.
+- [ ] Report and block.
+- [ ] Rate-limit posting listings too.
+- [ ] An unread dot on the Chats tab itself, and a push notification when the app is closed.
 
 ## Plan 4: photos and the AI that earns its place
 - Photo upload to object storage with size and type checks, EXIF location stripped.

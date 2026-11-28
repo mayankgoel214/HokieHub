@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ConversationRepository extends JpaRepository<Conversation, UUID> {
@@ -23,5 +25,14 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
             where c.asker.id = :memberId or c.owner.id = :memberId
             order by coalesce(c.lastMessageAt, c.createdAt) desc
             """)
-    List<Conversation> findForMember(UUID memberId);
+    List<Conversation> findForMember(UUID memberId, Pageable page);
+
+    /** Race-safe start: two taps at once insert one row, and neither aborts its transaction. */
+    @Modifying
+    @Query(value = """
+            insert into conversations (id, listing_id, asker_id, owner_id, created_at)
+            values (:id, :listingId, :askerId, :ownerId, :now)
+            on conflict (listing_id, asker_id) do nothing
+            """, nativeQuery = true)
+    int insertIfAbsent(UUID id, UUID listingId, UUID askerId, UUID ownerId, java.time.Instant now);
 }

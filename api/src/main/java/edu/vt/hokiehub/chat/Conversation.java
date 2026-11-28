@@ -46,14 +46,6 @@ public class Conversation {
 
     protected Conversation() {}
 
-    Conversation(Listing listing, Member asker, Instant now) {
-        this.id = UUID.randomUUID();
-        this.listing = listing;
-        this.asker = asker;
-        this.owner = listing.getOwner();
-        this.createdAt = now;
-    }
-
     public boolean includes(UUID memberId) {
         return asker.getId().equals(memberId) || owner.getId().equals(memberId);
     }

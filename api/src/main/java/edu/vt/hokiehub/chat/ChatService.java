@@ -24,10 +24,11 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ChatService {
@@ -36,6 +37,7 @@ public class ChatService {
     /** Enough for a real back-and-forth, too few to message every sublet on the site. */
     static final int MESSAGES_PER_MINUTE = 20;
     static final int NEW_CONVERSATIONS_PER_HOUR = 30;
+    static final int LIST_LIMIT = 100;
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -43,16 +45,18 @@ public class ChatService {
     private final MemberService members;
     private final RateLimiter limits;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
     private final Clock clock;
 
     public ChatService(ConversationRepository conversations, MessageRepository messages, ListingRepository listings,
-            MemberService members, RateLimiter limits, ApplicationEventPublisher events, Clock clock) {
+            MemberService members, RateLimiter limits, ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
         this.conversations = conversations;
         this.messages = messages;
         this.listings = listings;
         this.members = members;
         this.limits = limits;
         this.events = events;
+        this.tx = tx;
         this.clock = clock;
     }
 
@@ -74,20 +78,15 @@ public class ChatService {
         if (!limits.allow("conversation", asker.getId().toString(), NEW_CONVERSATIONS_PER_HOUR, Duration.ofHours(1))) {
             throw ApiProblems.tooFast("You have started a lot of conversations this hour. Try again later.");
         }
-        try {
-            Conversation c = conversations.saveAndFlush(new Conversation(listing, asker, clock.instant()));
-            return view(c, asker.getId(), null);
-        } catch (DataIntegrityViolationException raced) {
-            // Two taps at once: the other request created it first. Return that one.
-            return view(conversations.findByListingIdAndAskerId(listingId, asker.getId()).orElseThrow(), asker.getId(), null);
-        }
+        conversations.insertIfAbsent(UUID.randomUUID(), listingId, asker.getId(), listing.getOwner().getId(), clock.instant());
+        return view(conversations.findByListingIdAndAskerId(listingId, asker.getId()).orElseThrow(), asker.getId(), null);
     }
 
     /** Every conversation the caller is in, with the last message of each. Three statements in all. */
     @Transactional(readOnly = true)
     public List<ConversationView> mine(Jwt caller) {
         UUID me = UUID.fromString(caller.getSubject());
-        List<Conversation> list = conversations.findForMember(me);
+        List<Conversation> list = conversations.findForMember(me, PageRequest.of(0, LIST_LIMIT));
         if (list.isEmpty()) return List.of();
         Map<UUID, Message> last = messages.findLastOfEach(list.stream().map(Conversation::getId).toList()).stream()
                 .collect(Collectors.toMap(Message::getConversationId, Function.identity()));
@@ -106,24 +105,37 @@ public class ChatService {
         return new Thread(view(c, me, last), latest.stream().map(MessageView::of).toList());
     }
 
-    @Transactional
+    /**
+     * Not one transaction end to end: the rate check talks to Redis, and holding a database
+     * connection while Redis is slow would drain the pool (review finding). Validate and limit
+     * first, then a short transaction to save.
+     */
     public MessageView send(Jwt caller, UUID conversationId, String text) {
         UUID me = UUID.fromString(caller.getSubject());
-        Conversation c = participant(conversationId, me);
         String body = text == null ? "" : text.strip();
-        if (body.isEmpty() || body.length() > 2000) {
-            throw ApiProblems.brokenRules(Map.of("body", "A message is 1 to 2,000 characters."));
+        if (body.isEmpty() || body.length() > 2000 || body.indexOf(0) >= 0) {
+            throw ApiProblems.brokenRules(Map.of("body", "A message is 1 to 2,000 characters of text."));
         }
         if (!limits.allow("message", me.toString(), MESSAGES_PER_MINUTE, Duration.ofMinutes(1))) {
             throw ApiProblems.tooFast("You are sending messages very fast. Wait a minute and try again.");
         }
-        Instant now = clock.instant();
-        Message saved = messages.save(new Message(c.getId(), me, body, now));
-        c.touched(now);
-        c.markRead(me, now);
-        MessageView view = MessageView.of(saved);
-        events.publishEvent(new MessageSent(List.of(c.getAsker().getId(), c.getOwner().getId()), view));
-        return view;
+        return tx.execute(status -> {
+            Conversation c = participant(conversationId, me);
+            Instant now = clock.instant();
+            Message saved = messages.save(new Message(c.getId(), me, body, now));
+            c.touched(now);
+            c.markRead(me, now);
+            MessageView view = MessageView.of(saved);
+            events.publishEvent(new MessageSent(List.of(c.getAsker().getId(), c.getOwner().getId()), view));
+            return view;
+        });
+    }
+
+    /** Marks a thread read without loading it; the open chat calls this when a message arrives. */
+    @Transactional
+    public void markRead(Jwt caller, UUID conversationId) {
+        UUID me = UUID.fromString(caller.getSubject());
+        participant(conversationId, me).markRead(me, clock.instant());
     }
 
     /** Someone outside a conversation gets 404, not 403: they do not learn that it exists. */

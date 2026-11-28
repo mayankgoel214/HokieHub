@@ -36,6 +36,9 @@ cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://loca
 ## Rules that must not break
 - A member is a token that passes every check in `VtMemberTokenValidator`, including `hh_email_confirmed` from the Supabase hook. Never loosen one without a decision.
 - `supabase/signing_keys.json` is a private key. It stays gitignored.
+- The chat socket only delivers. Never allow a STOMP command beyond CONNECT, STOMP, SUBSCRIBE, UNSUBSCRIBE and DISCONNECT; `LiveChatIT` sends raw forged frames to prove it.
+- A demo database created before 28 Nov 2026 still has a `V1000` row in `flyway_schema_history`; delete that row once (or reset the volume) and restart the API.
+- Demo data is a repeatable migration (`db/demo/R__*.sql`, idempotent), never numbered. A numbered demo migration (V1000) once blocked every later schema migration on databases with the demo loaded; `DemoDataIT` guards it.
 - Never print or commit secrets. Keys live in `.env.local` (gitignored).
 - Every write endpoint goes through one ownership check in the service layer.
 - No money moves through the app. Students pay each other off platform.

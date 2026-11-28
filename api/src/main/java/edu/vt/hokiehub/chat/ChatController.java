@@ -40,6 +40,12 @@ public class ChatController {
         return chats.thread(jwt, id);
     }
 
+    @PostMapping("/api/conversations/{id}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void read(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        chats.markRead(jwt, id);
+    }
+
     public record NewMessage(String body) {}
 
     @PostMapping("/api/conversations/{id}/messages")

@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
+import { MessageButton } from "@/components/chat/message-button";
 import { listing as getListing } from "@/lib/api";
+import { currentMember } from "@/lib/session";
 import { ago, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
 import type { Listing } from "@/lib/types";
 
@@ -23,7 +25,7 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   await connection(); // live data, and "posted 3h ago" reads the clock
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const result = await getListing(id);
+  const [result, me] = await Promise.all([getListing(id), currentMember()]);
   if (!result.ok) {
     if (result.reason === "not-found") notFound();
     throw new Error("The listings service did not answer.");
@@ -86,10 +88,17 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
         <div className="mx-auto max-w-[480px] px-4">
-          <Link href="/you" className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-maroon text-base font-bold text-white active:bg-maroon-deep">
-            <Icon name="chat" />
-            Message {firstName}
-          </Link>
+          {me?.id === l.owner.id ? (
+            <p className="flex h-[52px] items-center justify-center rounded-[14px] border border-stone-300 text-[15px] font-semibold text-ink-muted">
+              This is your listing
+            </p>
+          ) : l.status === "CLOSED" ? (
+            <p className="flex h-[52px] items-center justify-center rounded-[14px] border border-stone-300 text-[15px] font-semibold text-ink-muted">
+              This listing is closed
+            </p>
+          ) : (
+            <MessageButton listingId={l.id} name={firstName} />
+          )}
         </div>
       </div>
     </main>

@@ -41,6 +41,8 @@ cd web && pnpm test && pnpm typecheck && pnpm lint
 
 **Search finds what students type.** Words from each kind's details (the area, the destination, the opponent, the category) are indexed with the title and body, weighted, in a Postgres `tsvector`. "bike", "sublease", "NoVA", "football" and "tutoring" each find their listing.
 
+**Live chat that survives more than one server.** Messages are sent through one REST endpoint (participant check, rate limit in Redis) and delivered over WebSockets (STOMP). Each saved message is published to a Redis channel after the transaction commits, and every API instance pushes it to the sockets it holds. Tested with real sockets against a running server, real Postgres and real Redis, including a test that watches the Redis channel.
+
 **A wall of Hokie Stone instead of a stock photo.** A listing without a photo gets its own stretch of ashlar wall, generated from its id: the same listing always looks the same and no two look alike.
 
 See [docs/brief.md](docs/brief.md), [docs/decisions.md](docs/decisions.md) and [docs/plan.md](docs/plan.md).

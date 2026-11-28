@@ -57,3 +57,8 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 ## 11. Sign in with a 6 digit code, not a link
 **Proposed, built.** The email carries a code typed into the app, never a magic link.
 **Why:** a link opens in the mail app's own browser on a phone, not the one the student started in, so it loses the half-written listing and signs in the wrong browser.
+
+## 12. Messaging: send over REST, deliver over WebSockets, fan out through Redis
+**Decided by Claude (delegated), 28 Nov 2026.** A message is sent with a plain REST call, the one path that has the participant check, the length rule and the rate limit. WebSockets only deliver: a student's socket may listen only to their own inbox and cannot send. Each saved message is published to a Redis channel after the database commit, and every API instance delivers it to the sockets it holds.
+**Why:** one write path is easier to secure and test than two. Redis fan-out means live chat keeps working when the API runs as more than one instance, and nobody is shown a message that was rolled back.
+**Hardened after review (28 Nov 2026):** the socket accepts only CONNECT, SUBSCRIBE, UNSUBSCRIBE and DISCONNECT. Refusing SEND alone let a client MESSAGE frame push a forged message onto another student's screen; a raw-frame test now proves it cannot. A socket stops receiving the moment its token expires, and the browser reconnects with the refreshed one or stops on sign-out. Heartbeats every 10 seconds catch dead phone connections. Redis calls time out after 500 ms and the rate check runs outside the database transaction, so a slow Redis cannot drain the connection pool.

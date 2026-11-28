@@ -17,6 +17,10 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6380}
       password: ${REDIS_PASSWORD:}
+      # Short timeouts: Redis is only for rate limits and live fan-out, both of which fail open,
+      # so a slow Redis must never hold a request (or a database connection) for long.
+      timeout: 500ms
+      connect-timeout: 500ms
   mvc:
     problemdetails:
       enabled: true

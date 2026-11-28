@@ -161,4 +161,35 @@ class ChatApiIT {
     void chatsNeedAToken() throws Exception {
         mvc.perform(get("/api/conversations")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void aNullByteIsRefusedNotA500() throws Exception {
+        String c = start(buyer);
+        say(buyer, c, "hi\\u0000there").andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void markingReadClearsUnreadWithoutLoadingTheThread() throws Exception {
+        String c = start(buyer);
+        say(seller, c, "still available");
+        as(buyer, get("/api/conversations")).andExpect(jsonPath("$[0].unread").value(true));
+        as(buyer, post("/api/conversations/" + c + "/read")).andExpect(status().isNoContent());
+        as(buyer, get("/api/conversations")).andExpect(jsonPath("$[0].unread").value(false));
+        as(stranger, post("/api/conversations/" + c + "/read")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void startingTwiceAtOnceMakesOneConversation() throws Exception {
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var ids = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+            var tasks = new java.util.ArrayList<java.util.concurrent.Callable<Void>>();
+            for (int i = 0; i < 4; i++) tasks.add(() -> { ids.add(start(buyer)); return null; });
+            for (var f : pool.invokeAll(tasks)) f.get();
+            assertThat(ids).hasSize(4);
+            assertThat(new java.util.HashSet<>(ids)).hasSize(1);
+        } finally {
+            pool.shutdown();
+        }
+    }
 }

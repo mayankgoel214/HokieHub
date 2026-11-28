@@ -46,7 +46,16 @@ public class TestTokens {
         return sign(id, email, method, issuer, "authenticated");
     }
 
+    /** A valid member token that expires after the given number of seconds. */
+    public static String memberExpiringIn(UUID id, String email, int seconds) {
+        return sign(id, email, "otp", ISSUER, "authenticated", seconds);
+    }
+
     public static String sign(UUID id, String email, String method, String issuer, String audience) {
+        return sign(id, email, method, issuer, audience, 3600);
+    }
+
+    public static String sign(UUID id, String email, String method, String issuer, String audience, int lifetimeSeconds) {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(id.toString())
                 .issuer(issuer)
@@ -57,7 +66,7 @@ public class TestTokens {
                 .claim("hh_email_confirmed", true)
                 .claim("amr", List.of(Map.of("method", method, "timestamp", 1_764_000_000L)))
                 .issueTime(new Date())
-                .expirationTime(new Date(System.currentTimeMillis() + 3_600_000))
+                .expirationTime(new Date(System.currentTimeMillis() + lifetimeSeconds * 1000L))
                 .build();
         try {
             SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY.getKeyID()).build(), claims);

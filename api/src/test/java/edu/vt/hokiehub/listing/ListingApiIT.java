@@ -204,6 +204,11 @@ class ListingApiIT {
     }
 
     @Test
+    void aNullByteInATitleIsRemovedNotA500() throws Exception {
+        postAs(alice, item("Desk\\u0000 lamp", "FURNITURE")).andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("Desk lamp"));
+    }
+
+    @Test
     void paddedTextIsTrimmedBeforeItIsChecked() throws Exception {
         postAs(alice, item("   ab   ", "FURNITURE"))
                 .andExpect(status().isUnprocessableContent())

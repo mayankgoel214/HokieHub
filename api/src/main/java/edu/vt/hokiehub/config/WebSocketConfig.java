@@ -1,7 +1,9 @@
 package edu.vt.hokiehub.config;
 
+import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -19,11 +21,11 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    private final JwtDecoder decoder;
+    private final StompAuthInterceptor auth;
     private final List<String> origins;
 
-    public WebSocketConfig(JwtDecoder decoder, @Value("${hokiehub.cors.allowed-origins}") List<String> origins) {
-        this.decoder = decoder;
+    public WebSocketConfig(JwtDecoder decoder, Clock clock, @Value("${hokiehub.cors.allowed-origins}") List<String> origins) {
+        this.auth = new StompAuthInterceptor(decoder, clock);
         this.origins = origins;
     }
 
@@ -35,13 +37,24 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/queue");
+        // Heartbeats every 10 seconds both ways, so a phone that switched networks or slept is
+        // noticed as gone instead of showing "Live" over a dead socket.
+        ThreadPoolTaskScheduler heartbeats = new ThreadPoolTaskScheduler();
+        heartbeats.setPoolSize(1);
+        heartbeats.setThreadNamePrefix("ws-heartbeat-");
+        heartbeats.initialize();
+        registry.enableSimpleBroker("/queue").setHeartbeatValue(new long[] {10_000, 10_000}).setTaskScheduler(heartbeats);
         registry.setUserDestinationPrefix("/user");
         registry.setApplicationDestinationPrefixes("/app");
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new StompAuthInterceptor(decoder));
+        registration.interceptors(auth.inbound);
+    }
+
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(auth.outbound);
     }
 }
