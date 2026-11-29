@@ -91,6 +91,7 @@ describe("the API's answer", () => {
   });
   it("shows the server's own words for anything else", () => {
     expect(interpret(409, { detail: "Taken" })).toEqual({ ok: false, reason: "error", message: "Taken" });
+    expect(interpret(429, { detail: "Try again tomorrow." })).toEqual({ ok: false, reason: "error", message: "Try again tomorrow." });
     expect(interpret(500, "oops")).toMatchObject({ ok: false, reason: "error" });
   });
   it("never shows a framework's internals", () => {

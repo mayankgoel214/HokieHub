@@ -36,4 +36,23 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
             on conflict (listing_id, asker_id) do nothing
             """, nativeQuery = true)
     int insertIfAbsent(UUID id, UUID listingId, UUID askerId, UUID ownerId, java.time.Instant now);
+
+    /**
+     * The Chats tab dot: is there a message from the other person that arrived after I last
+     * opened that chat? Chats with someone I blocked do not count, as they are off my list.
+     * One indexed statement, cheap enough to ask on every page with a tab bar.
+     */
+    @Query(value = """
+            select exists (
+              select 1 from conversations c
+              where (c.asker_id = :me or c.owner_id = :me)
+                and c.last_message_at is not null
+                and not exists (select 1 from blocks b where b.blocker_id = :me
+                                and b.blocked_id = case when c.asker_id = :me then c.owner_id else c.asker_id end)
+                and exists (select 1 from messages m
+                            where m.conversation_id = c.id and m.sender_id <> :me
+                              and m.sent_at > coalesce(case when c.asker_id = :me then c.asker_read_at else c.owner_read_at end,
+                                                       '-infinity'::timestamptz)))
+            """, nativeQuery = true)
+    boolean hasUnread(UUID me);
 }

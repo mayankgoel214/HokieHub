@@ -111,6 +111,11 @@ public class ChatService {
         return list.stream().map(c -> view(c, me, last.get(c.getId()))).toList();
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasUnread(Jwt caller) {
+        return conversations.hasUnread(UUID.fromString(caller.getSubject()));
+    }
+
     /** A thread, oldest first, and marks it read for the caller. */
     @Transactional
     public Thread thread(Jwt caller, UUID conversationId) {

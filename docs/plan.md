@@ -44,8 +44,9 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Redis rate limits: 20 messages a minute, 30 new conversations an hour.
 - [x] Chats tab with unread dots, a thread with the safety note for the deal's kind, catch-up after a reconnect.
 - [x] Report and block (decision 13), with thresholds that act without a moderator, and `docs/moderation.md` for review until there is an admin screen.
-- [ ] Rate-limit posting listings too.
-- [ ] An unread dot on the Chats tab itself, and a push notification when the app is closed.
+- [x] Rate-limit posting listings too: 20 a day per student (Redis, outside the transaction), and the post screen shows the reason.
+- [x] An unread dot on the Chats tab itself (one indexed query, streamed in so no page waits for it).
+- [ ] A push notification when the app is closed (needs a hosted site and a push service).
 
 ## My listings (done 28 Nov 2026, decision 14)
 - [x] "Your listings" on the You tab: every listing in every state, newest first, closed ones folded away.

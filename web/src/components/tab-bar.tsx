@@ -1,18 +1,36 @@
 import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
+import { asMember } from "@/lib/member-api";
 
 type TabId = "home" | "search" | "chats" | "you";
 
-function Tab({ href, label, icon, on }: { href: string; label: string; icon: IconName; on: boolean }) {
+function Tab({ href, label, icon, on, badge }: { href: string; label: string; icon: IconName; on: boolean; badge?: ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={on ? "page" : undefined}
-      className={`flex h-[46px] flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${on ? "text-maroon" : "text-ink-muted"}`}
+      className={`relative flex h-[46px] flex-col items-center justify-center gap-[3px] text-[11px] font-semibold ${on ? "text-maroon" : "text-ink-muted"}`}
     >
       <Icon name={icon} strokeWidth={on ? 2.2 : 1.8} />
       {label}
+      {badge}
     </Link>
+  );
+}
+
+/**
+ * A maroon dot on Chats when someone has written and you have not opened it. Streams in on its
+ * own, so the page never waits for it, and shows nothing when signed out or the API is slow.
+ */
+async function UnreadDot() {
+  const result = await asMember<{ unread: boolean }>("/api/conversations/unread");
+  if (!result.ok || !result.data.unread) return null;
+  return (
+    <>
+      <span aria-hidden className="absolute left-1/2 top-1 ml-[7px] h-2.5 w-2.5 rounded-full bg-maroon ring-2 ring-surface" />
+      <span className="sr-only">, unread messages</span>
+    </>
   );
 }
 
@@ -33,7 +51,7 @@ export function TabBar({ active }: { active?: TabId }) {
           </span>
           <span>Post</span>
         </Link>
-        <Tab href="/chats" label="Chats" icon="chat" on={active === "chats"} />
+        <Tab href="/chats" label="Chats" icon="chat" on={active === "chats"} badge={<Suspense fallback={null}><UnreadDot /></Suspense>} />
         <Tab href="/you" label="You" icon="user" on={active === "you"} />
       </div>
     </nav>

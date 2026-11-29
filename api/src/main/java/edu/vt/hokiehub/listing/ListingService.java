@@ -1,9 +1,11 @@
 package edu.vt.hokiehub.listing;
 
 import edu.vt.hokiehub.common.ApiProblems;
+import edu.vt.hokiehub.common.RateLimiter;
 import edu.vt.hokiehub.identity.Member;
 import edu.vt.hokiehub.identity.MemberService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -16,11 +18,14 @@ import java.util.UUID;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ListingService {
 
     static final int MAX_PAGE_SIZE = 50;
+    /** Enough for a whole move-out sale; a spammer stops at the twenty-first. */
+    static final int LISTINGS_PER_DAY = 20;
     /** Game days and sublet end dates are Blacksburg dates, so "today" is Blacksburg's today. */
     static final ZoneId CAMPUS = ZoneId.of("America/New_York");
     public static final String PAUSED =
@@ -32,32 +37,45 @@ public class ListingService {
     private final MemberService members;
     private final ListingRules rules;
     private final Clock clock;
+    private final RateLimiter limits;
+    private final TransactionTemplate tx;
 
-    public ListingService(ListingRepository listings, MemberService members, ListingRules rules, Clock clock) {
+    public ListingService(ListingRepository listings, MemberService members, ListingRules rules, Clock clock,
+            RateLimiter limits, TransactionTemplate tx) {
         this.listings = listings;
         this.members = members;
         this.rules = rules;
         this.clock = clock;
+        this.limits = limits;
+        this.tx = tx;
     }
 
-    @Transactional
+    /**
+     * Rules first, then the daily limit (in Redis, outside the transaction, so a slow Redis never
+     * holds a database connection), then the save.
+     */
     public ListingView post(Jwt caller, ListingDraft draft) {
         Map<String, String> errors = rules.check(draft);
         if (!errors.isEmpty()) {
             throw ApiProblems.brokenRules(errors);
         }
-        Member owner = members.ensure(caller);
-        if (owner.isRestricted()) {
-            throw ApiProblems.forbidden(PAUSED);
+        if (!limits.allow("listing", caller.getSubject(), LISTINGS_PER_DAY, Duration.ofDays(1))) {
+            throw ApiProblems.tooFast("You have posted a lot today. Try again tomorrow.");
         }
-        Listing listing = switch (draft) {
-            case ListingDraft.SubletDraft d -> new Sublet(owner, d, clock.instant());
-            case ListingDraft.TicketDraft d -> new Ticket(owner, d, clock.instant());
-            case ListingDraft.RideDraft d -> new Ride(owner, d, clock.instant());
-            case ListingDraft.ItemDraft d -> new Item(owner, d, clock.instant());
-        };
-        listing.refreshSearchWords();
-        return ListingView.of(listings.save(listing));
+        return tx.execute(status -> {
+            Member owner = members.ensure(caller);
+            if (owner.isRestricted()) {
+                throw ApiProblems.forbidden(PAUSED);
+            }
+            Listing listing = switch (draft) {
+                case ListingDraft.SubletDraft d -> new Sublet(owner, d, clock.instant());
+                case ListingDraft.TicketDraft d -> new Ticket(owner, d, clock.instant());
+                case ListingDraft.RideDraft d -> new Ride(owner, d, clock.instant());
+                case ListingDraft.ItemDraft d -> new Item(owner, d, clock.instant());
+            };
+            listing.refreshSearchWords();
+            return ListingView.of(listings.save(listing));
+        });
     }
 
     @Transactional(readOnly = true)

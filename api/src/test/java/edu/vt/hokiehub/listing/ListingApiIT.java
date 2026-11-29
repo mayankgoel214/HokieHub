@@ -194,6 +194,17 @@ class ListingApiIT {
         moveAs(alice, id, "MAYBE").andExpect(status().isUnprocessableContent());
     }
 
+    /** Twenty a day covers a whole move-out sale; a spammer stops at the twenty-first. */
+    @Test
+    void theTwentyFirstListingInADayIsRefused() throws Exception {
+        String carol = TestTokens.member(UUID.randomUUID(), "carol" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
+        for (int i = 0; i < 20; i++) {
+            postAs(carol, item("Box " + i, "OTHER")).andExpect(status().isCreated());
+        }
+        postAs(carol, item("Box 21", "OTHER")).andExpect(status().isTooManyRequests());
+        postAs(alice, item("Lamp", "FURNITURE")).andExpect(status().isCreated()); // the limit is per student
+    }
+
     /** A ride that has left, a game that was played, a sublet that is over: off the feed with nobody touching it. */
     @Test
     void listingsWhoseMomentHasPassedLeaveTheFeedButKeepTheirPage() throws Exception {

@@ -195,6 +195,6 @@ export function interpret(status: number, body: unknown): PostOutcome {
   if (status === 422 && b.errors && typeof b.errors === "object") return { ok: false, reason: "invalid", errors: b.errors as Errors };
   // Only the API's own plain-language refusals are shown as written; anything else (a 400 from
   // a framework, a 500) gets a calm generic message instead of internals.
-  if ((status === 403 || status === 409) && typeof b.detail === "string") return { ok: false, reason: "error", message: b.detail };
+  if ((status === 403 || status === 409 || status === 429) && typeof b.detail === "string") return { ok: false, reason: "error", message: b.detail };
   return { ok: false, reason: "error", message: "Something went wrong posting this. Your listing is still here; try again in a minute." };
 }

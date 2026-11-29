@@ -35,6 +35,14 @@ public class ChatController {
         return chats.mine(jwt);
     }
 
+    public record Unread(boolean unread) {}
+
+    /** A literal path, so Spring matches it before /{id}. */
+    @GetMapping("/api/conversations/unread")
+    public Unread unread(@AuthenticationPrincipal Jwt jwt) {
+        return new Unread(chats.hasUnread(jwt));
+    }
+
     @GetMapping("/api/conversations/{id}")
     public Thread thread(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return chats.thread(jwt, id);

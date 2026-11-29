@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -72,6 +73,28 @@ class ChatApiIT {
     ResultActions say(String token, String conversation, String body) throws Exception {
         return as(token, post("/api/conversations/" + conversation + "/messages")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"" + body + "\"}"));
+    }
+
+    /** The Chats tab's dot: one cheap yes or no, true only for someone else's message I have not opened. */
+    @Test
+    void theChatsTabDotLightsForTheirMessageAndClearsOnOpening() throws Exception {
+        as(buyer, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(false));
+        String c = start(buyer);
+        say(buyer, c, "Still available?").andExpect(status().isCreated());
+        as(buyer, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(false)); // my own message
+        as(seller, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(true));
+
+        as(seller, get("/api/conversations/" + c)).andExpect(status().isOk());
+        as(seller, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(false));
+        as(stranger, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(false));
+    }
+
+    @Test
+    void aBlockedPersonsMessagesDoNotLightTheDot() throws Exception {
+        String c = start(buyer);
+        say(buyer, c, "Hello?").andExpect(status().isCreated());
+        as(seller, put("/api/members/" + buyerId + "/block")).andExpect(status().isNoContent());
+        as(seller, get("/api/conversations/unread")).andExpect(jsonPath("$.unread").value(false));
     }
 
     @Test
