@@ -16,7 +16,7 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /** Decision 16: every photo is decoded and re-encoded, so nothing a phone hides in a file survives. */
-class PhotoProcessorTest {
+public class PhotoProcessorTest {
 
     final PhotoProcessor processor = new PhotoProcessor();
 
@@ -32,7 +32,7 @@ class PhotoProcessorTest {
     }
 
     /** A JPEG carrying an EXIF block with a GPS marker, spliced in right after the start marker. */
-    static byte[] jpegWithLocation() throws IOException {
+    public static byte[] jpegWithLocation() throws IOException {
         byte[] jpeg = image("jpg", 800, 600, BufferedImage.TYPE_INT_RGB);
         byte[] payload = "Exif\0\0GPSLatitude 37.2296 N GPSLongitude 80.4139 W".getBytes(StandardCharsets.ISO_8859_1);
         ByteArrayOutputStream out = new ByteArrayOutputStream();

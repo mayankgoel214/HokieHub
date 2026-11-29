@@ -13,5 +13,5 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({Containers.class, TestTokens.class})
+@Import({Containers.class, TestTokens.class, FakeClaude.class})
 public @interface ApiIT {}

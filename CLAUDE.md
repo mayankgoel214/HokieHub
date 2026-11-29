@@ -28,6 +28,8 @@ scripts/mvn.sh verify                        # adds Testcontainers integration t
 cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
+Drafting a listing from a photo (decision 17) is off unless `ANTHROPIC_API_KEY` is exported before `docker compose up`. Tests never call the real Claude API: `FakeClaude` in the test support plays it locally. Never run anything that spends on the real API without Mayank's yes.
+
 ## Earlier version: reference only
 - The first HokieHub (Next.js + Spring Boot 3.5 marketplace, live at hokiehub.vercel.app) is tagged `v1-final` and checked out read-only at `~/projects/HokieHub-v1`.
 - Learn from it, never copy from it without saying so. Never edit, run or deploy anything there.

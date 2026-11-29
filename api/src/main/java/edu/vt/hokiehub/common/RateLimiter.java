@@ -25,8 +25,17 @@ public class RateLimiter {
         this.clock = clock;
     }
 
-    /** True when this call is within the limit; counts it either way. */
+    /** True when this call is within the limit; counts it either way. Allows when Redis is down. */
     public boolean allow(String bucket, String who, int limit, Duration window) {
+        return check(bucket, who, limit, window, true);
+    }
+
+    /** The same, but refuses when Redis is down: for limits that protect a bill, not a conversation. */
+    public boolean allowOrRefuse(String bucket, String who, int limit, Duration window) {
+        return check(bucket, who, limit, window, false);
+    }
+
+    private boolean check(String bucket, String who, int limit, Duration window, boolean openOnFailure) {
         long slot = clock.millis() / window.toMillis();
         String key = "rl:" + bucket + ":" + who + ":" + slot;
         try {
@@ -36,8 +45,8 @@ public class RateLimiter {
             }
             return count == null || count <= limit;
         } catch (RuntimeException e) {
-            log.warn("Rate limiter unavailable, allowing {} for {}", bucket, who, e);
-            return true;
+            log.warn("Rate limiter unavailable, {} {} for {}", openOnFailure ? "allowing" : "refusing", bucket, who, e);
+            return openOnFailure;
         }
     }
 }

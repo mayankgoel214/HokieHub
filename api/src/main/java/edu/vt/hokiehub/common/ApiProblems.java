@@ -34,6 +34,13 @@ public final class ApiProblems {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, detail, null);
     }
 
+    /** A 503 the app should not retry today: it carries retry=false, so the button goes away. */
+    public static ErrorResponseException offForToday(String detail) {
+        ErrorResponseException e = problem(HttpStatus.SERVICE_UNAVAILABLE, detail, null);
+        e.getBody().setProperty("retry", false);
+        return e;
+    }
+
     public static ErrorResponseException tooLarge(String detail) {
         return problem(HttpStatus.valueOf(413), detail, null);
     }

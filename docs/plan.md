@@ -64,7 +64,8 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 
 ## Plan 4: photos and the AI that earns its place
 - [x] Photo upload (decision 16): up to 6 per listing, shrunk on the phone, rebuilt by the API with no metadata, stored in S3-compatible storage. Done 29 Nov 2026.
-- Draft a listing from a photo (title, category, condition, a price range with reasons). The student edits and posts; nothing posts itself.
+- [x] Draft a Market listing from a photo (decision 17): title, category, condition, description and a price range with a reason. Fills only empty fields; the price is offered, never filled. Off until an API key is set. Done 29 Nov 2026.
+- Measure the drafts: 30 real student photos with the price each actually sold for, scored for title, category and price range. Needs a real key, so it costs a little (needs Mayank's yes).
 - Search that understands meaning: pgvector embeddings next to the full-text index, ranked together, measured against a fixed set of real student queries.
 
 ## Plan 5: launch readiness (needs Mayank)

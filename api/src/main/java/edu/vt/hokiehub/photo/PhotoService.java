@@ -81,6 +81,20 @@ public class PhotoService {
         }
     }
 
+    /**
+     * The same checks and rebuild an upload gets, for a photo that is not being stored: drafting a
+     * listing from it (decision 17) sends only this clean JPEG out of HokieHub.
+     */
+    public PhotoProcessor.Processed clean(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw ApiProblems.brokenRules(Map.of("file", "Choose a photo."));
+        }
+        if (file.getSize() > MAX_BYTES) {
+            throw ApiProblems.tooLarge("A photo can be up to 5 MB.");
+        }
+        return decode(file);
+    }
+
     private PhotoProcessor.Processed decode(MultipartFile file) {
         boolean acquired = false;
         try {

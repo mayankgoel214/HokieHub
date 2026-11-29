@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/icon";
 import { PostFlow } from "@/components/post/post-flow";
+import { me } from "@/lib/member-api";
 import { currentMember } from "@/lib/session";
 
 export const metadata = { title: "New listing · HokieHub" };
@@ -17,7 +18,10 @@ export default function Post() {
 /** Sign in first, so nobody fills a whole form only to be stopped at the end. */
 async function Gate() {
   const member = await currentMember();
-  if (member) return <PostFlow />;
+  if (member) {
+    const profile = await me(); // drafting from a photo shows only when the API has it switched on
+    return <PostFlow canDraft={profile.ok && profile.data.drafting} />;
+  }
   return (
     <main className="px-4 pt-3">
       <Link href="/" aria-label="Close" className="-ml-2.5 grid h-11 w-11 place-items-center rounded-full text-ink">

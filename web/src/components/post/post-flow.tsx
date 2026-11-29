@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { submitListing } from "@/app/post/actions";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
 import { PhotoPicker } from "@/components/photos/photo-picker";
 import { uploadAll } from "@/components/photos/upload";
+import { MAX_PHOTOS } from "@/lib/photos";
+import { DraftFromPhoto } from "@/components/post/draft-from-photo";
 import { Field, MoneyInput, Segmented, Stepper, TextArea, TextInput } from "@/components/post/fields";
+import { applyDraft, type Draft } from "@/lib/draft";
 import { check, suggestedTitle, switchKind, toCents, toRequest, type Errors, type PostForm } from "@/lib/post";
 import type { Kind } from "@/lib/types";
 
@@ -32,7 +35,7 @@ function scrollToFirst(errors: Errors) {
   document.getElementById(`field-${FIELD_FOR[first] ?? first}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-export function PostFlow() {
+export function PostFlow({ canDraft = false }: { canDraft?: boolean }) {
   const router = useRouter();
   const [form, setForm] = useState<PostForm | null>(null);
   const [tried, setTried] = useState(false);
@@ -43,6 +46,11 @@ export function PostFlow() {
   /** Set once the listing exists: from then on Post can never create a second one (review finding). */
   const [postedId, setPostedId] = useState<string | null>(null);
   const [photoProgress, setPhotoProgress] = useState<{ done: number; total: number } | null>(null);
+  /** The form as it is now, for a draft that arrives seconds after it was asked for (decision 17). */
+  const latest = useRef(form);
+  useEffect(() => {
+    latest.current = form;
+  }, [form]);
 
   // Errors appear once the student has tried to post, then update as they type.
   const errors: Errors = form && tried ? { ...check(form, new Date()), ...serverErrors } : {};
@@ -50,6 +58,19 @@ export function PostFlow() {
     setForm((f) => (f ? ({ ...f, ...patch } as PostForm) : f));
     setServerErrors({});
     setBanner(null);
+  };
+
+  /** Fills what the student has not typed yet; returns what it filled, for the note it shows. */
+  const draftArrived = (draft: Draft): string[] => {
+    const now = latest.current;
+    if (now?.kind !== "ITEM") return []; // they moved to another lane while it was drafting
+    const { form: next, filled } = applyDraft(now, draft);
+    latest.current = next;
+    // Through the updater, so a keystroke that landed after `now` was read is not lost.
+    setForm((f) => (f?.kind === "ITEM" ? applyDraft(f, draft).form : f));
+    setServerErrors({});
+    setBanner(null);
+    return filled;
   };
 
   const choose = (kind: Kind) => {
@@ -150,6 +171,14 @@ export function PostFlow() {
           {form.kind === "SUBLET" && <SubletFields form={form} update={update} errors={errors} />}
           {form.kind === "TICKET" && <TicketFields form={form} update={update} errors={errors} />}
           {form.kind === "RIDE" && <RideFields form={form} update={update} errors={errors} />}
+          {form.kind === "ITEM" && canDraft && (
+            <DraftFromPhoto
+              photos={photos}
+              onPick={(file) => setPhotos((list) => (list.length < MAX_PHOTOS ? [file, ...list] : list))}
+              onDraft={draftArrived}
+              onUsePrice={(price) => update({ price })}
+            />
+          )}
           {form.kind === "ITEM" && <ItemFields form={form} update={update} errors={errors} />}
 
           <Field id="body" label="Anything else" error={errors.body} hint="Roommates, pickup spot, what is included. No phone numbers or addresses: share those in chat.">
