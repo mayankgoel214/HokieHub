@@ -32,7 +32,11 @@ type Base = {
   held: boolean;
   createdAt: string;
   owner: { id: string; displayName: string; verifiedVt: boolean; memberSince: string };
+  /** In the owner's order; width and height reserve the space before it loads. */
+  photos: Photo[];
 };
+
+export type Photo = { id: string; url: string; width: number; height: number };
 
 export type Listing =
   | (Base & { kind: "SUBLET"; details: SubletDetails })

@@ -116,6 +116,7 @@ class ModerationApiIT {
                 .andExpect(jsonPath("$.listings[0].reports[0].reason").value("SCAM"))
                 .andExpect(jsonPath("$.listings[0].reports[0].note").value("asked for a deposit"))
                 .andExpect(jsonPath("$.listings[0].reports[0].reporterId").doesNotExist())
+                .andExpect(jsonPath("$.listings[0].photos").isArray())
                 .andExpect(jsonPath("$.members.length()").value(0));
     }
 

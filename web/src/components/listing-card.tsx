@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AshlarCover } from "@/components/ashlar-cover";
+import { ListingPhoto } from "@/components/photos/listing-photo";
 import { ago, LANE_LABEL, priceParts, shortDate, shortDeparture } from "@/lib/format";
 import type { Listing } from "@/lib/types";
 
@@ -41,7 +42,11 @@ export function ListingCard({ listing: l }: { listing: Listing }) {
   return (
     <Link href={`/listings/${l.id}`} className="block overflow-hidden rounded-[var(--radius-card)] border border-stone-200 bg-surface active:bg-stone-50">
       <div className="relative h-[168px]">
-        <AshlarCover seed={l.id} className="absolute inset-0 h-full w-full" />
+        {l.photos[0] ? (
+          <ListingPhoto photo={l.photos[0]} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <AshlarCover seed={l.id} className="absolute inset-0 h-full w-full" />
+        )}
         <span className="absolute left-2 top-2 rounded-full bg-surface px-[9px] py-1 text-xs font-semibold text-ink shadow-[0_1px_2px_rgba(31,26,28,.12)]">
           {LANE_LABEL[l.kind]}
         </span>

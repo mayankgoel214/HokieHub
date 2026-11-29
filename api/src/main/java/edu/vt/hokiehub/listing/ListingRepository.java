@@ -35,14 +35,20 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     List<UUID> findFeedIds(String kind, String q, OffsetDateTime now, LocalDate today, int limit, int offset);
 
     /** Step two: the rows with their owners in one statement (JOINED inheritance adds the detail tables). */
-    @EntityGraph(attributePaths = "owner")
+    @EntityGraph(attributePaths = {"owner", "photos"})
     @Query("select l from Listing l where l.id in :ids")
     List<Listing> findWithOwnerByIdIn(Collection<UUID> ids);
 
     @Query(value = "select exists (select 1 from reports where listing_id = :id)", nativeQuery = true)
     boolean hasReports(UUID id);
 
-    @EntityGraph(attributePaths = "owner")
+    @EntityGraph(attributePaths = {"owner", "photos"})
     @Query("select l from Listing l where l.owner.id = :ownerId order by l.createdAt desc")
     List<Listing> findByOwner(UUID ownerId);
+
+    @Query(value = "select object_key from listing_photos where listing_id = :id", nativeQuery = true)
+    List<String> photoKeys(UUID id);
+
+    @Query(value = "select id from listings where id = :id for update", nativeQuery = true)
+    java.util.Optional<UUID> lock(UUID id);
 }

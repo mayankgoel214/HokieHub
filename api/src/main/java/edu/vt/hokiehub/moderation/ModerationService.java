@@ -1,6 +1,7 @@
 package edu.vt.hokiehub.moderation;
 
 import edu.vt.hokiehub.common.ApiProblems;
+import edu.vt.hokiehub.photo.PhotoStore;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,7 +25,7 @@ public class ModerationService {
 
     public record Report(String reason, String note, Instant createdAt) {}
     public record Person(UUID id, String displayName, Instant memberSince) {}
-    public record HeldListing(UUID id, String title, String kind, String status, String body, int priceCents, Instant heldAt, Person owner, List<Report> reports) {}
+    public record HeldListing(UUID id, String title, String kind, String status, String body, int priceCents, Instant heldAt, Person owner, List<Report> reports, List<String> photos) {}
     public record PausedMember(UUID id, String displayName, Instant memberSince, Instant pausedAt, List<Report> reports) {}
     public record Queue(List<HeldListing> listings, List<PausedMember> members) {}
     public record Entry(String action, String target, String reason, String moderator, Instant createdAt) {}
@@ -32,9 +33,11 @@ public class ModerationService {
     static final int LOG_LIMIT = 100;
 
     private final JdbcClient db;
+    private final PhotoStore store;
 
-    public ModerationService(JdbcClient db) {
+    public ModerationService(JdbcClient db, PhotoStore store) {
         this.db = db;
+        this.store = store;
     }
 
     public boolean isModerator(UUID memberId) {
@@ -53,6 +56,14 @@ public class ModerationService {
                 select r.listing_id, r.reason, r.note, r.created_at from reports r join listings l on l.id = r.listing_id
                 where l.held_at is not null and r.created_at > coalesce(l.reviewed_at, '-infinity')
                 order by r.created_at""", me);
+        // A report is often about a photo, so the moderator sees them. Photos freeze while held.
+        Map<UUID, List<String>> photoUrls = new LinkedHashMap<>();
+        db.sql("""
+                select p.listing_id, p.object_key from listing_photos p join listings l on l.id = p.listing_id
+                where l.held_at is not null order by p.listing_id, p.position""")
+                .query(rs -> {
+                    photoUrls.computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>()).add(store.urlOf(rs.getString(2)));
+                });
         List<HeldListing> listings = db.sql("""
                         select l.id, l.title, l.kind, l.status, l.body, l.price_cents, l.held_at, m.id, m.display_name, m.joined_at
                         from listings l join members m on m.id = l.owner_id
@@ -61,7 +72,8 @@ public class ModerationService {
                 .query((rs, i) -> new HeldListing(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getInt(6), rs.getTimestamp(7).toInstant(),
                         new Person(rs.getObject(8, UUID.class), rs.getString(9), rs.getTimestamp(10).toInstant()),
-                        listingReports.getOrDefault(rs.getObject(1, UUID.class), List.of())))
+                        listingReports.getOrDefault(rs.getObject(1, UUID.class), List.of()),
+                        photoUrls.getOrDefault(rs.getObject(1, UUID.class), List.of())))
                 .list();
         Map<UUID, List<Report>> memberReports = reports("""
                 select r.member_id, r.reason, r.note, r.created_at from reports r join members m on m.id = r.member_id

@@ -6,6 +6,8 @@ import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
 import { MessageButton } from "@/components/chat/message-button";
+import { Gallery } from "@/components/photos/gallery";
+import { PhotoManager } from "@/components/photos/photo-manager";
 import { ListingControls } from "@/components/listing-controls";
 import { ReportListingLink } from "@/components/safety/report-listing-link";
 import { controls } from "@/lib/my-listings";
@@ -40,7 +42,13 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   return (
     <main className="pb-[110px]">
       <div className="relative h-[270px]">
-        <AshlarCover seed={l.id} width={390} height={270} scale={1.6} className="absolute inset-0 h-full w-full" />
+        {l.photos.length > 0 ? (
+          <div className="absolute inset-0">
+            <Gallery photos={l.photos} title={l.title} />
+          </div>
+        ) : (
+          <AshlarCover seed={l.id} width={390} height={270} scale={1.6} className="absolute inset-0 h-full w-full" />
+        )}
         <Link
           href="/"
           aria-label="Back to the feed"
@@ -48,7 +56,9 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
         >
           <Icon name="back" />
         </Link>
-        <span className="absolute bottom-9 left-4 rounded-full bg-surface px-2.5 py-[5px] text-xs font-semibold text-ink">No photos yet · stone cover</span>
+        <span className="pointer-events-none absolute bottom-9 left-4 rounded-full bg-surface px-2.5 py-[5px] text-xs font-semibold text-ink">
+          {l.photos.length === 0 ? "No photos yet · stone cover" : l.photos.length === 1 ? "1 photo" : `${l.photos.length} photos · swipe`}
+        </span>
       </div>
 
       <article className="relative -mt-[22px] rounded-t-[22px] bg-bg px-4 pb-6 pt-[18px]">
@@ -90,6 +100,7 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
           </div>
         </div>
 
+        {me?.id === l.owner.id && l.status !== "CLOSED" && <PhotoManager listingId={l.id} title={l.title} photos={l.photos} />}
         <Safety listing={l} />
         {me?.id !== l.owner.id && <ReportListingLink listingId={l.id} />}
         <p className="mt-5 text-center text-[12.5px] text-ink-muted">Posted {agoPhrase(l.createdAt)} · Not affiliated with Virginia Tech.</p>

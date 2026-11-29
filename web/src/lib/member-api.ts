@@ -13,14 +13,20 @@ export async function asMember<T>(path: string, init: RequestInit = {}): Promise
   try {
     const res = await fetch(`${API}${path}`, {
       ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+      // A string body is JSON; FormData (a photo) sets its own multipart boundary, so no type is added.
+      headers: { ...init.headers, Authorization: `Bearer ${token}`, ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}) },
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
     if (res.status === 401) return { ok: false, reason: "signed-out" };
     if (res.status === 404) return { ok: false, reason: "not-found" };
     const body = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
-    if (!res.ok) return { ok: false, reason: "error", status: res.status, detail: typeof body?.detail === "string" ? body.detail : undefined };
+    if (!res.ok) {
+      // A 422 names the field that needs fixing; its message says more than the generic detail.
+      const fieldMessage = body?.errors && typeof body.errors === "object" ? Object.values(body.errors).find((v) => typeof v === "string") : undefined;
+      const detail = (fieldMessage as string | undefined) ?? (typeof body?.detail === "string" ? body.detail : undefined);
+      return { ok: false, reason: "error", status: res.status, detail };
+    }
     return { ok: true, data: body as T };
   } catch {
     return { ok: false, reason: "unreachable" };

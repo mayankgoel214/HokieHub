@@ -113,9 +113,17 @@ port = 56324
 # sender_name = "Admin"
 
 [storage]
+# Off locally: development and tests use S3Mock (docker-compose.yml). The real project uses
+# Supabase Storage through its S3 endpoint, with this bucket (decision 16).
 enabled = false
-# The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+# Listing photos arrive already shrunk and re-encoded by the API (decision 16), so they are small.
+file_size_limit = "2MiB"
+
+# Public read: keys are random UUIDs, and only the API (with the S3 keys) can write or delete.
+[storage.buckets.listing-photos]
+public = true
+file_size_limit = "2MiB"
+allowed_mime_types = ["image/jpeg"]
 
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]

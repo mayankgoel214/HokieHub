@@ -4,6 +4,7 @@ import edu.vt.hokiehub.common.ApiProblems;
 import edu.vt.hokiehub.common.RateLimiter;
 import edu.vt.hokiehub.identity.Member;
 import edu.vt.hokiehub.identity.MemberService;
+import edu.vt.hokiehub.photo.PhotoStore;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,9 +40,11 @@ public class ListingService {
     private final Clock clock;
     private final RateLimiter limits;
     private final TransactionTemplate tx;
+    private final PhotoStore photos;
 
     public ListingService(ListingRepository listings, MemberService members, ListingRules rules, Clock clock,
-            RateLimiter limits, TransactionTemplate tx) {
+            RateLimiter limits, TransactionTemplate tx, PhotoStore photos) {
+        this.photos = photos;
         this.listings = listings;
         this.members = members;
         this.rules = rules;
@@ -74,7 +77,7 @@ public class ListingService {
                 case ListingDraft.ItemDraft d -> new Item(owner, d, clock.instant());
             };
             listing.refreshSearchWords();
-            return ListingView.of(listings.save(listing));
+            return ListingView.of(listings.save(listing), photos);
         });
     }
 
@@ -93,7 +96,7 @@ public class ListingService {
         for (int i = 0; i < ids.size(); i++) order.put(ids.get(i), i);
         return listings.findWithOwnerByIdIn(ids).stream()
                 .sorted(Comparator.comparing(l -> order.get(l.getId())))
-                .map(ListingView::of)
+                .map(l -> ListingView.of(l, photos))
                 .toList();
     }
 
@@ -102,13 +105,13 @@ public class ListingService {
         return listings.findWithOwnerByIdIn(List.of(id)).stream()
                 .filter(l -> !l.isHeld() && !l.getOwner().isRestricted()) // held, or a paused owner: gone for everyone else
                 .findFirst()
-                .map(ListingView::of)
+                .map(l -> ListingView.of(l, photos))
                 .orElseThrow(() -> ApiProblems.notFound("That listing"));
     }
 
     @Transactional(readOnly = true)
     public List<ListingView> mine(Jwt caller) {
-        return listings.findByOwner(UUID.fromString(caller.getSubject())).stream().map(ListingView::of).toList();
+        return listings.findByOwner(UUID.fromString(caller.getSubject())).stream().map(l -> ListingView.of(l, photos)).toList();
     }
 
     @Transactional
@@ -119,7 +122,7 @@ public class ListingService {
                     + " cannot become " + target.name().toLowerCase() + ".");
         }
         listing.moveTo(target, clock.instant());
-        return ListingView.of(listing);
+        return ListingView.of(listing, photos);
     }
 
     /**
@@ -128,15 +131,17 @@ public class ListingService {
      */
     @Transactional
     public void delete(Jwt caller, UUID id) {
+        listings.lock(id); // an upload finishing now waits, so its file is in photoKeys below (review finding)
         Listing listing = owned(caller, id);
         if (listings.hasReports(id)) {
             throw ApiProblems.conflict("This listing has been reported, so it cannot be deleted. Mark it closed instead.");
         }
+        photos.deleteAfterCommit(listings.photoKeys(id)); // the rows go with the listing; the files go after commit
         listings.delete(listing);
     }
 
-    /** The one ownership check every change goes through. */
-    private Listing owned(Jwt caller, UUID id) {
+    /** The one ownership check every change goes through, photos included. Call inside a transaction. */
+    public Listing owned(Jwt caller, UUID id) {
         Listing listing = listings.findById(id).orElseThrow(() -> ApiProblems.notFound("That listing"));
         if (!listing.isOwnedBy(UUID.fromString(caller.getSubject()))) {
             throw ApiProblems.notYours();

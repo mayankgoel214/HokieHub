@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { submitListing } from "@/app/post/actions";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
+import { PhotoPicker } from "@/components/photos/photo-picker";
+import { uploadAll } from "@/components/photos/upload";
 import { Field, MoneyInput, Segmented, Stepper, TextArea, TextInput } from "@/components/post/fields";
 import { check, suggestedTitle, switchKind, toCents, toRequest, type Errors, type PostForm } from "@/lib/post";
 import type { Kind } from "@/lib/types";
@@ -17,7 +19,7 @@ const LANES: { kind: Kind; title: string; sub: string; icon: IconName; seed: str
   { kind: "ITEM", title: "Market", sub: "Items, services", icon: "tag", seed: "lane-market" },
 ];
 
-type Banner = { tone: "signin" } | { tone: "error"; message: string } | null;
+type Banner = { tone: "signin" } | { tone: "error"; message: string } | { tone: "photos"; message: string; href: string } | null;
 
 /** Error keys whose message sits under a field with a different id (the ride's day and time). */
 const FIELD_FOR: Record<string, string> = { departsAt: "date" };
@@ -37,6 +39,10 @@ export function PostFlow() {
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [banner, setBanner] = useState<Banner>(null);
   const [sending, startSending] = useTransition();
+  const [photos, setPhotos] = useState<File[]>([]);
+  /** Set once the listing exists: from then on Post can never create a second one (review finding). */
+  const [postedId, setPostedId] = useState<string | null>(null);
+  const [photoProgress, setPhotoProgress] = useState<{ done: number; total: number } | null>(null);
 
   // Errors appear once the student has tried to post, then update as they type.
   const errors: Errors = form && tried ? { ...check(form, new Date()), ...serverErrors } : {};
@@ -64,7 +70,18 @@ export function PostFlow() {
     }
     startSending(async () => {
       const outcome = await submitListing(toRequest(form));
-      if (outcome.ok) router.push(`/listings/${outcome.id}`);
+      if (outcome.ok) setPostedId(outcome.id);
+      if (outcome.ok && photos.length > 0) {
+        setPhotoProgress({ done: 0, total: photos.length });
+        const report = await uploadAll(outcome.id, photos, (done) => setPhotoProgress({ done, total: photos.length }));
+        setPhotoProgress(null);
+        if (report.failed.length > 0) {
+          // The listing is up; say plainly which photos did not make it instead of losing them silently.
+          setBanner({ tone: "photos", message: `Your listing is posted, but ${report.failed.length === 1 ? "one photo" : `${report.failed.length} photos`} did not upload. ${report.failed[0]}`, href: `/listings/${outcome.id}` });
+          return;
+        }
+        router.push(`/listings/${outcome.id}`);
+      } else if (outcome.ok) router.push(`/listings/${outcome.id}`);
       else if (outcome.reason === "signed-out") setBanner({ tone: "signin" });
       else if (outcome.reason === "invalid") {
         setServerErrors(outcome.errors);
@@ -138,6 +155,7 @@ export function PostFlow() {
           <Field id="body" label="Anything else" error={errors.body} hint="Roommates, pickup spot, what is included. No phone numbers or addresses: share those in chat.">
             <TextArea id="body" value={form.body} onChange={(v) => update({ body: v })} error={errors.body} />
           </Field>
+          <PhotoPicker files={photos} onChange={setPhotos} />
           <p className="pb-2 pt-1 text-center text-xs text-ink-muted">Student project. Not affiliated with Virginia Tech.</p>
         </form>
       )}
@@ -156,10 +174,12 @@ export function PostFlow() {
             <button
               type="submit"
               form="post-form"
-              disabled={sending}
+              disabled={sending || postedId !== null} // already posted: a second press would post it twice
               className="flex h-[52px] w-full items-center justify-center rounded-[14px] bg-maroon text-base font-bold text-white active:bg-maroon-deep disabled:opacity-70"
             >
-              {sending ? "Posting..." : "Post listing"}
+              {photoProgress
+                ? `Adding photo ${Math.min(photoProgress.done + 1, photoProgress.total)} of ${photoProgress.total}...`
+                : sending ? "Posting..." : "Post listing"}
             </button>
           </div>
         </div>
@@ -174,6 +194,13 @@ function BannerNote({ banner }: { banner: NonNullable<Banner> }) {
       <div role="status" className="mb-3 rounded-[var(--radius-card)] bg-stone-200 p-3 text-[13.5px] leading-snug text-ink">
         <b className="block text-[15px]">Your sign-in has expired.</b>
         Your listing is still here. <Link href="/you" target="_blank" className="font-semibold text-maroon underline">Sign in again</Link> in a new tab, then press Post.
+      </div>
+    );
+  }
+  if (banner.tone === "photos") {
+    return (
+      <div role="status" className="mb-3 rounded-[var(--radius-card)] bg-stone-200 p-3 text-[13.5px] leading-snug text-ink">
+        {banner.message} <Link href={banner.href} className="font-semibold text-maroon underline">Open your listing</Link> to try again.
       </div>
     );
   }

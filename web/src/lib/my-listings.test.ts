@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { controls, ended, shelve } from "./my-listings";
 import type { Listing, Status } from "./types";
 
-const base = { title: "t", body: "", priceCents: 100, held: false, createdAt: "2026-11-01T00:00:00Z", owner: { id: "o", displayName: "A B.", verifiedVt: true, memberSince: "2026-01-01T00:00:00Z" } };
+const base = { title: "t", body: "", priceCents: 100, held: false, photos: [], createdAt: "2026-11-01T00:00:00Z", owner: { id: "o", displayName: "A B.", verifiedVt: true, memberSince: "2026-01-01T00:00:00Z" } };
 const item = (status: Status, extra: Partial<Listing> = {}): Listing =>
   ({ ...base, id: status, kind: "ITEM", status, details: { category: "KITCHEN", condition: "GOOD" }, ...extra }) as Listing;
 const ride = (departsAt: string): Listing =>

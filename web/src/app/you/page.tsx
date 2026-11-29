@@ -6,6 +6,7 @@ import { TabBar } from "@/components/tab-bar";
 import { UnblockButton } from "@/components/safety/unblock-button";
 import Link from "next/link";
 import { ListingControls } from "@/components/listing-controls";
+import { ListingPhoto } from "@/components/photos/listing-photo";
 import { LANE_LABEL, priceParts } from "@/lib/format";
 import { asMember, myListings } from "@/lib/member-api";
 import { controls, ended, shelve } from "@/lib/my-listings";
@@ -167,7 +168,11 @@ function Mine({ listing: l, paused }: { listing: Listing; paused: boolean }) {
   return (
     <li className="rounded-[var(--radius-card)] border border-stone-200 bg-surface p-3">
       <div className="flex items-start gap-3">
-        <AshlarCover seed={l.id} width={56} height={56} scale={0.6} className="h-14 w-14 flex-none rounded-[10px]" />
+        {l.photos[0] ? (
+          <ListingPhoto photo={l.photos[0]} alt="" className="h-14 w-14 flex-none rounded-[10px] object-cover" />
+        ) : (
+          <AshlarCover seed={l.id} width={56} height={56} scale={0.6} className="h-14 w-14 flex-none rounded-[10px]" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-[11.5px] font-bold uppercase tracking-[.07em] text-ink-muted">
             {LANE_LABEL[l.kind]} · {price.amount}

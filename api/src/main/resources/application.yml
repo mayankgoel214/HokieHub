@@ -24,9 +24,18 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      # PhotoService also refuses anything over 5 MB itself; this stops bigger bodies at the door.
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    # Read (and discard) a too-big upload of up to 10 MB so the student gets a clean 413 with a
+    # message, instead of a dropped connection. Bigger than that is cut off.
+    max-swallow-size: 10MB
 
 hokiehub:
   auth:
@@ -39,6 +48,15 @@ hokiehub:
     email-domain: vt.edu
     # amr methods that prove the person controls the inbox. A password alone does not.
     inbox-proving-methods: otp,magiclink,email/signup
+  # Listing photos (decision 16): any S3-compatible store. Locally S3Mock (docker-compose.yml), which
+  # ignores the keys; live, Supabase Storage's S3 endpoint with keys from the project settings.
+  photos:
+    endpoint: ${PHOTOS_S3_ENDPOINT:http://localhost:9095}
+    region: ${PHOTOS_S3_REGION:us-east-1}
+    access-key: ${PHOTOS_S3_ACCESS_KEY:local-only}
+    secret-key: ${PHOTOS_S3_SECRET_KEY:local-only}
+    bucket: ${PHOTOS_BUCKET:listing-photos}
+    public-base-url: ${PHOTOS_PUBLIC_BASE_URL:http://localhost:9095/listing-photos}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 

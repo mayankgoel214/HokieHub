@@ -22,7 +22,7 @@ No JDK is installed on this Mac on purpose (nothing global). Java builds and tes
 
 ```bash
 supabase start                               # local sign-in (ports 5632x); codes land at http://127.0.0.1:56324
-docker compose up -d --build                 # Postgres, Redis and the API (demo listings)
+docker compose up -d --build                 # Postgres, Redis, S3Mock (photos, :9095) and the API (demo listings)
 scripts/mvn.sh test                          # unit tests in a Java 25 container
 scripts/mvn.sh verify                        # adds Testcontainers integration tests
 cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000

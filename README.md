@@ -12,7 +12,7 @@ Not affiliated with Virginia Tech.
 
 ```bash
 supabase start                   # local sign-in; codes arrive at http://127.0.0.1:56324
-docker compose up --build        # Postgres, Redis and the API with demo listings
+docker compose up --build        # Postgres, Redis, S3Mock (photos) and the API with demo listings
 cd web && cp .env.example .env.local && pnpm install && pnpm dev
 ```
 

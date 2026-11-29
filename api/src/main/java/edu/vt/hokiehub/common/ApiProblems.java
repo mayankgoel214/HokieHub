@@ -30,6 +30,14 @@ public final class ApiProblems {
         return problem(HttpStatus.TOO_MANY_REQUESTS, detail, null);
     }
 
+    public static ErrorResponseException busy(String detail) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, detail, null);
+    }
+
+    public static ErrorResponseException tooLarge(String detail) {
+        return problem(HttpStatus.valueOf(413), detail, null);
+    }
+
     public static ErrorResponseException conflict(String detail) {
         return problem(HttpStatus.CONFLICT, detail, null);
     }

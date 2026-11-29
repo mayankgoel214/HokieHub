@@ -11,7 +11,7 @@ export const metadata = { title: "Reports · HokieHub", robots: { index: false }
 // Mirrors ModerationService in the API. Reporters are never included, not even here.
 type Report = { reason: string; note: string; createdAt: string };
 type Person = { id: string; displayName: string; memberSince: string };
-type HeldListing = { id: string; title: string; kind: Kind; status: Status; body: string; priceCents: number; heldAt: string; owner: Person; reports: Report[] };
+type HeldListing = { id: string; title: string; kind: Kind; status: Status; body: string; priceCents: number; heldAt: string; owner: Person; reports: Report[]; photos: string[] };
 type PausedMember = { id: string; displayName: string; memberSince: string; pausedAt: string; reports: Report[] };
 type Queue = { listings: HeldListing[]; members: PausedMember[] };
 type Entry = { action: string; target: string; reason: string; moderator: string; createdAt: string };
@@ -60,6 +60,14 @@ async function Cases() {
                   {l.status === "CLOSED" && " · closed by its owner"}
                 </p>
                 <h3 className="mt-0.5 text-[16px] font-semibold leading-snug text-ink">{l.title}</h3>
+                {l.photos.length > 0 && (
+                  <div className="mt-2 flex gap-1.5 overflow-x-auto">
+                    {l.photos.map((url, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- already resized by the API
+                      <img key={url} src={url} alt={`${l.title}, photo ${i + 1}`} className="h-20 w-20 flex-none rounded-[8px] object-cover" loading="lazy" />
+                    ))}
+                  </div>
+                )}
                 {l.body && <p className="mt-1 line-clamp-4 whitespace-pre-line text-[13.5px] leading-snug text-ink-muted">{l.body}</p>}
                 <p className="mt-2 text-[13px] text-ink">
                   Posted by <b>{l.owner.displayName}</b>, member since {memberSince(l.owner.memberSince)}

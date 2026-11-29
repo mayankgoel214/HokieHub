@@ -12,8 +12,12 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -59,6 +63,12 @@ public abstract class Listing {
     @Column(name = "held_at", insertable = false, updatable = false) // only SafetyService sets it, in SQL
     private Instant heldAt;
 
+    /** In the order the owner added them. Read only here: PhotoService writes them (decision 16). */
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "listing_id", insertable = false, updatable = false)
+    @OrderBy("position")
+    private List<ListingPhoto> photos = new ArrayList<>();
+
     protected Listing() {}
 
     protected Listing(Member owner, String title, String body, int priceCents, Instant now) {
@@ -98,4 +108,5 @@ public abstract class Listing {
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public boolean isHeld() { return heldAt != null; }
+    public List<ListingPhoto> getPhotos() { return photos; }
 }

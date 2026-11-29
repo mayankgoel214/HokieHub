@@ -1,5 +1,5 @@
-# Local Postgres (with pgvector) and Redis for running the API by hand.
-# Ports are offset (5433, 6380) so they never collide with another project's database.
+# Local Postgres (with pgvector), Redis and S3Mock (listing photos) for running the API by hand.
+# Ports are offset (5433, 6380, 9095) so they never collide with another project's.
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -12,9 +12,19 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["6380:6379"]
+  # Stands in for Supabase Storage's S3 endpoint locally (decision 16). Keys are ignored.
+  s3:
+    image: adobe/s3mock:5.2.3
+    user: root # local only: the image's own user cannot write to a fresh named volume
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: listing-photos
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports: ["9095:9090"]
+    volumes: [photos:/data]
   api:
     build: ./api
-    depends_on: [db, redis]
+    depends_on: [db, redis, s3]
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/hokiehub
       REDIS_HOST: redis
@@ -25,6 +35,9 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-http://127.0.0.1:56321}
       SUPABASE_INTERNAL_URL: ${SUPABASE_INTERNAL_URL:-http://host.docker.internal:56321}
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3100
+      PHOTOS_S3_ENDPOINT: http://s3:9090
+      PHOTOS_PUBLIC_BASE_URL: http://localhost:9095/listing-photos
     ports: ["8080:8080"]
 volumes:
   db: {}
+  photos: {}

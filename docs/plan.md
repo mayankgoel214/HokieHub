@@ -63,7 +63,7 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - A real contact address for "write to the HokieHub team" (needs Mayank).
 
 ## Plan 4: photos and the AI that earns its place
-- Photo upload to object storage with size and type checks, EXIF location stripped.
+- [x] Photo upload (decision 16): up to 6 per listing, shrunk on the phone, rebuilt by the API with no metadata, stored in S3-compatible storage. Done 29 Nov 2026.
 - Draft a listing from a photo (title, category, condition, a price range with reasons). The student edits and posts; nothing posts itself.
 - Search that understands meaning: pgvector embeddings next to the full-text index, ranked together, measured against a fixed set of real student queries.
 
