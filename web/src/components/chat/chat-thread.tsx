@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { latest, markRead, sendMessage } from "@/app/chats/actions";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon } from "@/components/icon";
+import { ChatMenu } from "@/components/safety/chat-menu";
 import { groups, merge } from "@/lib/chat";
 import { LANE_LABEL } from "@/lib/format";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -132,7 +133,7 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
             </span>
           </span>
         </Link>
-        <span className="flex-none pr-2 text-[11px] font-semibold" aria-live="polite">
+        <span className="flex-none text-[11px] font-semibold" aria-live="polite">
           {live === "live" ? (
             <span className="text-ink-muted">Live</span>
           ) : live === "offline" ? (
@@ -141,6 +142,7 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
             <Link href={`/you?next=/chats/${conversation.id}`} className="text-maroon underline">Sign in</Link>
           ) : null}
         </span>
+        <ChatMenu memberId={conversation.other.id} name={conversation.other.displayName} />
       </header>
 
       <p className="mx-4 mt-3 flex gap-2 rounded-[var(--radius-card)] bg-stone-200 p-3 text-[13px] leading-snug text-ink">

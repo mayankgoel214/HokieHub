@@ -45,9 +45,13 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Live delivery over WebSockets (STOMP), fanned out through Redis so it works with several API instances. Tested with real sockets, and live between two signed-in test students.
 - [x] Redis rate limits: 20 messages a minute, 30 new conversations an hour.
 - [x] Chats tab with unread dots, a thread with the safety note for the deal's kind, catch-up after a reconnect.
-- [ ] Report and block.
+- [x] Report and block (decision 13), with thresholds that act without a moderator, and `docs/moderation.md` for review until there is an admin screen.
 - [ ] Rate-limit posting listings too.
 - [ ] An unread dot on the Chats tab itself, and a push notification when the app is closed.
+
+## Next, before real students
+- An admin screen for held listings and paused people, with an audit log of who decided what.
+- Tell an owner when their listing is held, and a person when they are paused.
 
 ## Plan 4: photos and the AI that earns its place
 - Photo upload to object storage with size and type checks, EXIF location stripped.

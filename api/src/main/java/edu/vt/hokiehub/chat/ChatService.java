@@ -72,7 +72,7 @@ public class ChatService {
     public ConversationView start(Jwt caller, UUID listingId) {
         Member asker = members.ensure(caller);
         Listing listing = listings.findById(listingId)
-                .filter(l -> !l.isHeld()) // held after reports: no new chats (decision 13)
+                .filter(l -> !l.isHeld() && !l.getOwner().isRestricted()) // held, or a paused owner: no new chats
                 .orElseThrow(() -> ApiProblems.notFound("That listing"));
         var existing = conversations.findByListingIdAndAskerId(listingId, asker.getId());
         if (existing.isPresent()) {
@@ -101,10 +101,10 @@ public class ChatService {
     @Transactional(readOnly = true)
     public List<ConversationView> mine(Jwt caller) {
         UUID me = UUID.fromString(caller.getSubject());
-        var blocked = safety.blockedBy(me);
-        List<Conversation> list = conversations.findForMember(me, PageRequest.of(0, LIST_LIMIT)).stream()
-                .filter(c -> !blocked.contains(c.other(me).getId()))
-                .toList();
+        // Left out in the query, not after it, so a list of 100 stays 100 (review finding).
+        var blocked = new java.util.HashSet<>(safety.blockedBy(me));
+        blocked.add(new UUID(0, 0)); // "not in ()" is not valid SQL; a nil id matches nobody
+        List<Conversation> list = conversations.findForMember(me, blocked, PageRequest.of(0, LIST_LIMIT));
         if (list.isEmpty()) return List.of();
         Map<UUID, Message> last = messages.findLastOfEach(list.stream().map(Conversation::getId).toList()).stream()
                 .collect(Collectors.toMap(Message::getConversationId, Function.identity()));

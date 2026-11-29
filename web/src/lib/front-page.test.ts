@@ -5,11 +5,11 @@ import type { Listing } from "./types";
 const now = new Date("2026-11-27T17:00:00Z").getTime();
 const owner = { id: "o", displayName: "Jane D.", verifiedVt: true, memberSince: "2025-08-20T12:00:00Z" };
 const ride = (id: string, departsAt: string): Listing => ({
-  id, title: id, body: "", priceCents: 2000, status: "OPEN", createdAt: "2026-11-27T10:00:00Z", owner,
+  id, title: id, body: "", priceCents: 2000, status: "OPEN", held: false, createdAt: "2026-11-27T10:00:00Z", owner,
   kind: "RIDE", details: { role: "OFFERING", origin: "Blacksburg", destination: "Tysons", departsAt, seats: 3 },
 });
 const item = (id: string, createdAt: string): Listing => ({
-  id, title: id, body: "", priceCents: 4000, status: "OPEN", createdAt, owner,
+  id, title: id, body: "", priceCents: 4000, status: "OPEN", held: false, createdAt, owner,
   kind: "ITEM", details: { category: "KITCHEN", condition: "GOOD" },
 });
 

@@ -56,7 +56,7 @@ public abstract class Listing {
     private Instant updatedAt;
 
     /** Set by three reports from different students (decision 13); held listings leave the feed. */
-    @Column(name = "held_at")
+    @Column(name = "held_at", insertable = false, updatable = false) // only SafetyService sets it, in SQL
     private Instant heldAt;
 
     protected Listing() {}

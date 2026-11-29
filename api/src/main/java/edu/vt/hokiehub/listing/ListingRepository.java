@@ -16,6 +16,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     @Query(value = """
             select l.id from listings l
             where l.status = 'OPEN' and l.held_at is null
+              and not exists (select 1 from members m where m.id = l.owner_id and m.restricted_at is not null)
               and (cast(:kind as text) is null or l.kind = cast(:kind as text))
               and (cast(:q as text) is null or l.search @@ websearch_to_tsquery('english', cast(:q as text)))
             order by
@@ -30,6 +31,9 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
     @EntityGraph(attributePaths = "owner")
     @Query("select l from Listing l where l.id in :ids")
     List<Listing> findWithOwnerByIdIn(Collection<UUID> ids);
+
+    @Query(value = "select exists (select 1 from reports where listing_id = :id)", nativeQuery = true)
+    boolean hasReports(UUID id);
 
     @EntityGraph(attributePaths = "owner")
     @Query("select l from Listing l where l.owner.id = :ownerId order by l.createdAt desc")

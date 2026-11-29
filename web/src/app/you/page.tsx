@@ -3,6 +3,8 @@ import { AshlarCover } from "@/components/ashlar-cover";
 import { SignIn } from "@/components/auth/sign-in";
 import { Icon } from "@/components/icon";
 import { TabBar } from "@/components/tab-bar";
+import { UnblockButton } from "@/components/safety/unblock-button";
+import { asMember } from "@/lib/member-api";
 import { currentMember } from "@/lib/session";
 import { signOut } from "./actions";
 
@@ -51,11 +53,36 @@ async function Account({ searchParams }: Pick<PageProps<"/you">, "searchParams">
       <p className="mt-5 rounded-[var(--radius-card)] bg-stone-200 p-3.5 text-[13.5px] leading-snug text-ink">
         Your @vt.edu address is never shown to other students. They see your first name and last initial.
       </p>
+      <Blocked />
       <form action={signOut} className="mt-6">
         <button type="submit" className="h-12 w-full rounded-[14px] border border-stone-300 bg-surface text-[15px] font-semibold text-ink">
           Sign out
         </button>
       </form>
     </>
+  );
+}
+
+type BlockedPerson = { id: string; displayName: string; blockedAt: string };
+
+async function Blocked() {
+  const result = await asMember<BlockedPerson[]>("/api/blocks");
+  if (!result.ok || result.data.length === 0) return null;
+  return (
+    <section className="mt-6" aria-labelledby="blocked-heading">
+      <h2 id="blocked-heading" className="font-display text-lg font-bold tracking-[-0.02em] text-ink">Blocked</h2>
+      <p className="mt-1 text-[13px] text-ink-muted">Neither of you can message the other.</p>
+      <ul className="mt-3 overflow-hidden rounded-[var(--radius-card)] border border-stone-200 bg-surface">
+        {result.data.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-3 border-b border-stone-200 px-3.5 py-3 last:border-b-0">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <AshlarCover seed={p.id} width={36} height={36} scale={0.5} className="h-9 w-9 flex-none rounded-full" />
+              <span className="truncate text-[15px] font-semibold text-ink">{p.displayName}</span>
+            </span>
+            <UnblockButton memberId={p.id} name={p.displayName} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Report and block (decision 13). The thresholds act without a moderator: three reports from
@@ -28,22 +29,31 @@ public class SafetyService {
 
     static final int THRESHOLD = 3;
     static final int REPORTS_PER_DAY = 10;
+    static final String ALREADY_LISTING = "You already reported this listing. Thank you.";
+    static final String ALREADY_PERSON = "You already reported this person. Thank you.";
 
     private final JdbcClient db;
     private final MemberService members;
     private final RateLimiter limits;
+    private final TransactionTemplate tx;
     private final Clock clock;
 
-    public SafetyService(JdbcClient db, MemberService members, RateLimiter limits, Clock clock) {
+    public SafetyService(JdbcClient db, MemberService members, RateLimiter limits, TransactionTemplate tx, Clock clock) {
         this.db = db;
         this.members = members;
         this.limits = limits;
+        this.tx = tx;
         this.clock = clock;
     }
 
     public record Blocked(UUID id, String displayName, Instant blockedAt) {}
 
-    @Transactional
+    /**
+     * Checks that cost nothing come first (wrong target, already reported), then the daily limit in
+     * Redis, outside any transaction (decision 12), then one short transaction that locks the
+     * listing row, so reports arriving together are counted one after another and the third always
+     * holds it (review finding: two at once could each count two).
+     */
     public void reportListing(Jwt caller, UUID listingId, Reason reason, String note) {
         Member me = members.ensure(caller);
         UUID owner = db.sql("select owner_id from listings where id = ?").param(listingId).query(UUID.class).optional()
@@ -51,39 +61,63 @@ public class SafetyService {
         if (owner.equals(me.getId())) {
             throw ApiProblems.conflict("You cannot report your own listing.");
         }
-        limit(me);
-        int added = db.sql("""
-                        insert into reports (id, reporter_id, listing_id, reason, note) values (?, ?, ?, ?, ?)
-                        on conflict (reporter_id, listing_id) where listing_id is not null do nothing""")
-                .params(UUID.randomUUID(), me.getId(), listingId, reason.name(), clean(note)).update();
-        if (added == 0) {
-            throw ApiProblems.conflict("You already reported this listing. Thank you.");
+        if (db.sql("select exists (select 1 from reports where reporter_id = ? and listing_id = ?)")
+                .params(me.getId(), listingId).query(Boolean.class).single()) {
+            throw ApiProblems.conflict(ALREADY_LISTING);
         }
-        db.sql("""
-                        update listings set held_at = ? where id = ? and held_at is null
-                        and (select count(distinct reporter_id) from reports where listing_id = ?) >= ?""")
-                .params(now(), listingId, listingId, THRESHOLD).update();
+        limit(me);
+        tx.executeWithoutResult(status -> {
+            db.sql("select id from listings where id = ? for update").param(listingId).query(UUID.class).single();
+            int added = db.sql("""
+                            insert into reports (id, reporter_id, listing_id, reason, note) values (?, ?, ?, ?, ?)
+                            on conflict (reporter_id, listing_id) where listing_id is not null do nothing""")
+                    .params(UUID.randomUUID(), me.getId(), listingId, reason.name(), clean(note)).update();
+            if (added == 0) {
+                throw ApiProblems.conflict(ALREADY_LISTING);
+            }
+            db.sql("""
+                            update listings set held_at = ? where id = ? and held_at is null
+                            and (select count(distinct reporter_id) from reports where listing_id = ?) >= ?""")
+                    .params(now(), listingId, listingId, THRESHOLD).update();
+        });
     }
 
-    @Transactional
+    /**
+     * Only someone who has chatted with a person can report them. Member ids are public (every
+     * listing shows its owner's), so without this, three accounts could pause anyone at all.
+     */
     public void reportMember(Jwt caller, UUID memberId, Reason reason, String note) {
         Member me = members.ensure(caller);
         if (memberId.equals(me.getId())) {
             throw ApiProblems.conflict("You cannot report yourself.");
         }
         exists(memberId);
-        limit(me);
-        int added = db.sql("""
-                        insert into reports (id, reporter_id, member_id, reason, note) values (?, ?, ?, ?, ?)
-                        on conflict (reporter_id, member_id) where member_id is not null do nothing""")
-                .params(UUID.randomUUID(), me.getId(), memberId, reason.name(), clean(note)).update();
-        if (added == 0) {
-            throw ApiProblems.conflict("You already reported this person. Thank you.");
+        boolean talked = db.sql("""
+                        select exists (select 1 from conversations
+                        where (asker_id = ? and owner_id = ?) or (asker_id = ? and owner_id = ?))""")
+                .params(me.getId(), memberId, memberId, me.getId()).query(Boolean.class).single();
+        if (!talked) {
+            throw ApiProblems.forbidden("You can report someone from a chat with them.");
         }
-        db.sql("""
-                        update members set restricted_at = ? where id = ? and restricted_at is null
-                        and (select count(distinct reporter_id) from reports where member_id = ?) >= ?""")
-                .params(now(), memberId, memberId, THRESHOLD).update();
+        if (db.sql("select exists (select 1 from reports where reporter_id = ? and member_id = ?)")
+                .params(me.getId(), memberId).query(Boolean.class).single()) {
+            throw ApiProblems.conflict(ALREADY_PERSON);
+        }
+        limit(me);
+        tx.executeWithoutResult(status -> {
+            db.sql("select id from members where id = ? for update").param(memberId).query(UUID.class).single();
+            int added = db.sql("""
+                            insert into reports (id, reporter_id, member_id, reason, note) values (?, ?, ?, ?, ?)
+                            on conflict (reporter_id, member_id) where member_id is not null do nothing""")
+                    .params(UUID.randomUUID(), me.getId(), memberId, reason.name(), clean(note)).update();
+            if (added == 0) {
+                throw ApiProblems.conflict(ALREADY_PERSON);
+            }
+            db.sql("""
+                            update members set restricted_at = ? where id = ? and restricted_at is null
+                            and (select count(distinct reporter_id) from reports where member_id = ?) >= ?""")
+                    .params(now(), memberId, memberId, THRESHOLD).update();
+        });
     }
 
     @Transactional

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ago, bigDate, daysUntil, departureParts, dollars, priceParts, stayLength, stayMonths, isSoon, keyLine, priceLabel, shortDate } from "./format";
 import type { Listing } from "./types";
 
-const base = { id: "1", title: "t", body: "", status: "OPEN" as const, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true, memberSince: "2025-08-20T12:00:00Z" } };
+const base = { id: "1", title: "t", body: "", status: "OPEN" as const, held: false, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true, memberSince: "2025-08-20T12:00:00Z" } };
 
 describe("prices", () => {
   it("drops cents on whole dollars and says Free for zero", () => {

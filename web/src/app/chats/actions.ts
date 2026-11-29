@@ -26,6 +26,7 @@ export async function sendMessage(conversationId: string, body: string): Promise
   if (result.ok) return { ok: true, message: result.data };
   if (result.reason === "signed-out") return { ok: false, error: "Your sign-in has expired. Sign in again to send." };
   if (result.status === 429) return { ok: false, error: result.detail ?? "You are sending messages very fast. Wait a minute." };
+  if (result.status === 403) return { ok: false, error: result.detail ?? "You can no longer message this person." };
   return { ok: false, error: "Not sent. Check your connection and try again." };
 }
 

@@ -21,10 +21,16 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class ValidationAdvice extends ResponseEntityExceptionHandler {
 
-    /** A value outside a fixed list (an unknown report reason, a misspelt kind) is a field mistake too. */
+    /**
+     * A value outside a fixed list (an unknown report reason, a misspelt kind) is a field mistake
+     * and gets the 422 shape. JSON that does not parse at all stays a plain 400.
+     */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (!(e.getMostSpecificCause() instanceof tools.jackson.databind.exc.MismatchedInputException)) {
+            return super.handleHttpMessageNotReadable(e, headers, status, request);
+        }
         ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, "Some details need fixing.");
         body.setProperty("errors", Map.of());
         return ResponseEntity.unprocessableContent().body(body);

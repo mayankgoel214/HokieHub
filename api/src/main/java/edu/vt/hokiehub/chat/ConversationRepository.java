@@ -22,10 +22,11 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
     @EntityGraph(attributePaths = {"listing", "asker", "owner"})
     @Query("""
             select c from Conversation c
-            where c.asker.id = :memberId or c.owner.id = :memberId
+            where (c.asker.id = :memberId and c.owner.id not in :blocked)
+               or (c.owner.id = :memberId and c.asker.id not in :blocked)
             order by coalesce(c.lastMessageAt, c.createdAt) desc
             """)
-    List<Conversation> findForMember(UUID memberId, Pageable page);
+    List<Conversation> findForMember(UUID memberId, java.util.Collection<UUID> blocked, Pageable page);
 
     /** Race-safe start: two taps at once insert one row, and neither aborts its transaction. */
     @Modifying

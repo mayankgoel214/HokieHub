@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
 import { MessageButton } from "@/components/chat/message-button";
+import { ReportListingLink } from "@/components/safety/report-listing-link";
 import { listing as getListing } from "@/lib/api";
 import { currentMember } from "@/lib/session";
 import { ago, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
@@ -83,6 +84,7 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
         </div>
 
         <Safety listing={l} />
+        {me?.id !== l.owner.id && <ReportListingLink listingId={l.id} />}
         <p className="mt-5 text-center text-[12.5px] text-ink-muted">Posted {ago(l.createdAt)} ago · Not affiliated with Virginia Tech.</p>
       </article>
 

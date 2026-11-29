@@ -74,7 +74,7 @@ public class ListingService {
     @Transactional(readOnly = true)
     public ListingView get(UUID id) {
         return listings.findWithOwnerByIdIn(List.of(id)).stream()
-                .filter(l -> !l.isHeld()) // a held listing is gone for everyone but its owner
+                .filter(l -> !l.isHeld() && !l.getOwner().isRestricted()) // held, or a paused owner: gone for everyone else
                 .findFirst()
                 .map(ListingView::of)
                 .orElseThrow(() -> ApiProblems.notFound("That listing"));
@@ -96,9 +96,17 @@ public class ListingService {
         return ListingView.of(listing);
     }
 
+    /**
+     * A reported listing cannot be deleted: deleting would erase the reports and let the owner
+     * repost with a clean count (review finding). Closing it is always allowed.
+     */
     @Transactional
     public void delete(Jwt caller, UUID id) {
-        listings.delete(owned(caller, id));
+        Listing listing = owned(caller, id);
+        if (listings.hasReports(id)) {
+            throw ApiProblems.conflict("This listing has been reported, so it cannot be deleted. Mark it closed instead.");
+        }
+        listings.delete(listing);
     }
 
     /** The one ownership check every change goes through. */

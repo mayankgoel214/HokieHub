@@ -70,5 +70,11 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 - **Block a person:** neither of you can start a chat with the other or send in an existing one, and their chats leave your list. Blocking is silent; the other person sees only "You can no longer message this person." Undo it from your profile.
 - A student can report each listing or person once, and at most 10 reports a day (Redis), so reports cannot be used to pile on someone.
 **Why:** VT Police name pay-first ticket scams and fake sublet deposits as the common scams (research 01). Three independent reports is a threshold one angry person cannot meet alone.
-**Needs Mayank:** someone to review held listings and restricted people. Until there is an admin screen, review is a database query, written down in `docs/moderation.md`.
+**Tightened after review (28 Nov 2026):**
+- A paused person's listings leave the feed and their pages, and nobody can start a new chat about them, so a paused scammer cannot keep trading.
+- A person can only be reported by someone who has chatted with them. Every listing shows its owner's id, so otherwise three accounts could pause anyone.
+- A reported listing cannot be deleted (it can be closed), so deleting cannot wipe the reports and reset the count.
+- Reports arriving at the same moment are counted one after another (the listing or person row is locked), so the third always triggers the hold.
+- A repeated report does not use up a daily slot, and the Redis check runs outside the database transaction.
+**Needs Mayank:** someone to review held listings and restricted people. Until there is an admin screen, review is a database query, written down and tested in `docs/moderation.md`.
 **Open:** whether a held listing should notify its owner, and whether three is the right number once real usage exists.

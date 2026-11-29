@@ -28,6 +28,8 @@ type Base = {
   body: string;
   priceCents: number;
   status: Status;
+  /** Held after three reports (decision 13); only its owner ever sees it. */
+  held: boolean;
   createdAt: string;
   owner: { id: string; displayName: string; verifiedVt: boolean; memberSince: string };
 };
