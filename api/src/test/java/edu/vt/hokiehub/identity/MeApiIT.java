@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class MeApiIT {
 
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void aFirstRequestCreatesTheMemberWithAFriendlyName() throws Exception {
@@ -34,6 +35,16 @@ class MeApiIT {
         mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()));
+    }
+
+    /** A paused student is told so on their own profile, instead of meeting refusals with no reason. */
+    @Test
+    void meSaysWhetherIAmPaused() throws Exception {
+        UUID id = UUID.randomUUID();
+        String token = TestTokens.member(id, "paused" + id.toString().substring(0, 6) + "@vt.edu");
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.paused").value(false));
+        jdbc.update("update members set restricted_at = now() where id = ?", id);
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.paused").value(true));
     }
 
     @Test

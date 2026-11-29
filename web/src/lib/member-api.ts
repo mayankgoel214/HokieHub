@@ -1,6 +1,6 @@
 import "server-only";
 import { accessToken } from "@/lib/session";
-import type { Conversation, Thread } from "@/lib/types";
+import type { Conversation, Listing, Thread } from "@/lib/types";
 
 const API = process.env.HOKIEHUB_API_URL ?? "http://localhost:8080";
 
@@ -29,3 +29,4 @@ export async function asMember<T>(path: string, init: RequestInit = {}): Promise
 
 export const conversations = () => asMember<Conversation[]>("/api/conversations");
 export const thread = (id: string) => asMember<Thread>(`/api/conversations/${encodeURIComponent(id)}`);
+export const myListings = () => asMember<Listing[]>("/api/listings/mine");

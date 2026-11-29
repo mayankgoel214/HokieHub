@@ -78,3 +78,9 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 - A repeated report does not use up a daily slot, and the Redis check runs outside the database transaction.
 **Needs Mayank:** someone to review held listings and restricted people. Until there is an admin screen, review is a database query, written down and tested in `docs/moderation.md`.
 **Open:** whether a held listing should notify its owner, and whether three is the right number once real usage exists.
+
+## 14. Owners manage listings from the You tab; no delete button
+**Proposed, built 28 Nov 2026.** "Your listings" sits on the You tab, and the owner's own listing page has the same buttons: mark pending (off the feed, chats and page stay), put back on the feed, and close. The close button uses the lane's word: "Mark sold" for tickets and market, "Mark taken" for sublets, "Mark full" for rides. Closing is final (decision from Plan 1), so it takes a second tap with a one line warning. A listing whose ride has left, game was played or sublet ended gets a nudge to close it.
+**Why no delete button:** deleting a listing deletes its conversations, so the person on the other side would lose the record of a deal. A reported listing also cannot be deleted (decision 13). Closing does everything a student wants from delete. The API still has delete for listings with no reports.
+**Also built:** a listing leaves the feed by itself once its ride has left, its game day has passed or its sublet has ended, using Blacksburg's date (game day itself still shows). A paused student sees why on the You tab.
+**Open:** whether students want to edit a listing's text or price. Not built; today they close it and post again.

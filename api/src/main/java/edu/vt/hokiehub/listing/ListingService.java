@@ -4,6 +4,10 @@ import edu.vt.hokiehub.common.ApiProblems;
 import edu.vt.hokiehub.identity.Member;
 import edu.vt.hokiehub.identity.MemberService;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -17,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ListingService {
 
     static final int MAX_PAGE_SIZE = 50;
+    /** Game days and sublet end dates are Blacksburg dates, so "today" is Blacksburg's today. */
+    static final ZoneId CAMPUS = ZoneId.of("America/New_York");
     public static final String PAUSED =
             "Your account is paused after reports from other students. Write to the HokieHub team to review it.";
     /** Nobody scrolls 200 pages; the cap also keeps page * size far from int overflow. */
@@ -59,7 +65,9 @@ public class ListingService {
         int limit = Math.clamp(size, 1, MAX_PAGE_SIZE);
         int offset = Math.clamp(page, 0, MAX_PAGE) * limit;
         String q = query == null || query.isBlank() ? null : query.strip();
-        List<UUID> ids = listings.findFeedIds(kind == null ? null : kind.name(), q, limit, offset);
+        Instant now = clock.instant();
+        List<UUID> ids = listings.findFeedIds(kind == null ? null : kind.name(), q,
+                now.atOffset(ZoneOffset.UTC), LocalDate.ofInstant(now, CAMPUS), limit, offset);
         if (ids.isEmpty()) {
             return List.of();
         }

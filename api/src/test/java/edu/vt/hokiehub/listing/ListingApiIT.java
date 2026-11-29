@@ -153,6 +153,72 @@ class ListingApiIT {
                 .andExpect(status().isConflict());
     }
 
+    ResultActions moveAs(String token, String id, String status) throws Exception {
+        return mvc.perform(patch("/api/listings/" + id + "/status").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + status + "\"}"));
+    }
+
+    /** My listings: everything I own in every state, newest first, and nobody else's. */
+    @Test
+    void myListingsShowEverythingIOwnAndNothingElse() throws Exception {
+        String older = id(postAs(alice, item("Desk chair", "FURNITURE")));
+        String newer = id(postAs(alice, item("Desk lamp", "FURNITURE")));
+        postAs(bob, item("Bob's bike", "BIKES")).andExpect(status().isCreated());
+        moveAs(alice, older, "CLOSED").andExpect(status().isOk());
+
+        mvc.perform(get("/api/listings/mine").header("Authorization", "Bearer " + alice))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(newer))
+                .andExpect(jsonPath("$[1].id").value(older))
+                .andExpect(jsonPath("$[1].status").value("CLOSED"));
+        mvc.perform(get("/api/listings/mine")).andExpect(status().isUnauthorized());
+    }
+
+    /** Pending: the owner is holding it for someone. It leaves the feed, its page and chats stay, and it can come back. */
+    @Test
+    void pendingLeavesTheFeedAndReopeningBringsItBack() throws Exception {
+        String id = id(postAs(alice, item("Mini fridge", "KITCHEN")));
+        moveAs(alice, id, "PENDING").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/public/listings/" + id)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+
+        moveAs(alice, id, "OPEN").andExpect(status().isOk());
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
+    void movingToTheSameStatusIsAConflictNotASilentSuccess() throws Exception {
+        String id = id(postAs(alice, item("Mini fridge", "KITCHEN")));
+        moveAs(alice, id, "OPEN").andExpect(status().isConflict());
+        moveAs(alice, id, "MAYBE").andExpect(status().isUnprocessableContent());
+    }
+
+    /** A ride that has left, a game that was played, a sublet that is over: off the feed with nobody touching it. */
+    @Test
+    void listingsWhoseMomentHasPassedLeaveTheFeedButKeepTheirPage() throws Exception {
+        String ride = id(postAs(alice, ride()));
+        String ticket = id(postAs(alice, ticket(2500, 2500)));
+        String sublet = id(postAs(alice, sublet()));
+        String desk = id(postAs(alice, item("Desk", "FURNITURE")));
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$.length()").value(4));
+
+        jdbc.update("update ride_details set departs_at = now() - interval '1 minute' where listing_id = ?::uuid", ride);
+        jdbc.update("update ticket_details set game_on = current_date - 2 where listing_id = ?::uuid", ticket);
+        jdbc.update("update sublet_details set starts_on = current_date - 90, ends_on = current_date - 2 where listing_id = ?::uuid", sublet);
+
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(desk));
+        mvc.perform(get("/api/public/listings/" + ride)).andExpect(status().isOk());
+    }
+
+    /** Game day itself still counts: a ticket is wanted right up to kickoff. */
+    @Test
+    void aTicketStaysOnTheFeedOnGameDay() throws Exception {
+        String ticket = id(postAs(alice, ticket(2500, 2500)));
+        jdbc.update("update ticket_details set game_on = (now() at time zone 'America/New_York')::date where listing_id = ?::uuid", ticket);
+        mvc.perform(get("/api/public/listings")).andExpect(jsonPath("$[0].id").value(ticket));
+    }
+
     /** The words students actually type, including ones that appear only in a details table. */
     @Test
     void searchFindsWhatStudentsTypeNotJustTitles() throws Exception {

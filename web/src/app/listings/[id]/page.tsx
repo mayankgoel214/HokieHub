@@ -6,7 +6,9 @@ import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { Icon, type IconName } from "@/components/icon";
 import { MessageButton } from "@/components/chat/message-button";
+import { ListingControls } from "@/components/listing-controls";
 import { ReportListingLink } from "@/components/safety/report-listing-link";
+import { controls } from "@/lib/my-listings";
 import { listing as getListing } from "@/lib/api";
 import { currentMember } from "@/lib/session";
 import { ago, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
@@ -62,6 +64,11 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
           <span className="text-sm text-ink-muted">{priceNote(l)}</span>
         </p>
 
+        {l.status === "PENDING" && (
+          <p className="mt-3 rounded-[var(--radius-card)] bg-stone-200 p-3 text-[13.5px] leading-snug text-ink">
+            <b>Pending.</b> {me?.id === l.owner.id ? "You are holding this for someone, so it is off the feed." : `${firstName} is holding this for someone. You can still ask in case it falls through.`}
+          </p>
+        )}
         <When listing={l} />
         <Facts listing={l} />
 
@@ -90,9 +97,11 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
         <div className="mx-auto max-w-[480px] px-4">
-          {me?.id === l.owner.id ? (
+          {me?.id === l.owner.id && l.status !== "CLOSED" ? (
+            <ListingControls listingId={l.id} title={l.title} controls={controls(l)} wide />
+          ) : me?.id === l.owner.id ? (
             <p className="flex h-[52px] items-center justify-center rounded-[14px] border border-stone-300 text-[15px] font-semibold text-ink-muted">
-              This is your listing
+              You closed this listing
             </p>
           ) : l.status === "CLOSED" ? (
             <p className="flex h-[52px] items-center justify-center rounded-[14px] border border-stone-300 text-[15px] font-semibold text-ink-muted">

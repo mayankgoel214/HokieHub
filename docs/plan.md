@@ -34,10 +34,8 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - Turn on Turnstile or hCaptcha for sign-in, so guessing a 6 digit code from many IPs is impractical (security review, 28 Nov).
 - Keep the API refusing password-only tokens: someone could pre-register a password account for a student's address, and that check is what stops it (security review).
 - Serve the JWKS and issuer over https, and set `site_url` and redirect URLs to the real domain.
-- Listings whose game, ride or sublet end has passed leave the feed on their own (a scheduled job, no one has to open a screen).
 - A database check that every listing has exactly its own kind's details row (review finding, cannot happen through the API today).
 - A test against a real Supabase-signed (ES256) token, since the current tests sign RS256 locally.
-- My listings: mark pending, closed, delete.
 - Labelled demo account for reviewers outside VT, credentials server-side only (a v1 lesson).
 
 ## Plan 3: messaging (done 28 Nov 2026, except report and block)
@@ -49,9 +47,18 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [ ] Rate-limit posting listings too.
 - [ ] An unread dot on the Chats tab itself, and a push notification when the app is closed.
 
+## My listings (done 28 Nov 2026, decision 14)
+- [x] "Your listings" on the You tab: every listing in every state, newest first, closed ones folded away.
+- [x] Mark pending, put back on the feed, and close with the lane's own word (sold, taken, full); closing takes a second tap because it is final.
+- [x] The owner's listing page carries the same buttons; visitors see a pending note.
+- [x] A held listing tells its owner why it is hidden and can still be closed.
+- [x] A paused student is told so on the You tab (`/api/me` now says `paused`).
+- [x] Listings whose ride has left, game was played or sublet ended leave the feed on their own, by Blacksburg's date. A filter in the feed query, so no scheduled job is needed; the page stays reachable from old chats.
+
 ## Next, before real students
 - An admin screen for held listings and paused people, with an audit log of who decided what.
-- Tell an owner when their listing is held, and a person when they are paused.
+- Tell an owner when their listing is held, and a person when they are paused, outside the app too (email or push). In the app it is done.
+- A real contact address for "write to the HokieHub team" (needs Mayank).
 
 ## Plan 4: photos and the AI that earns its place
 - Photo upload to object storage with size and type checks, EXIF location stripped.

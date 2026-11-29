@@ -18,11 +18,12 @@ public class MeController {
         this.members = members;
     }
 
-    public record MeResponse(UUID id, String email, String displayName, Instant joinedAt) {}
+    /** paused: three students reported this person (decision 13), so they cannot post or start chats. */
+    public record MeResponse(UUID id, String email, String displayName, Instant joinedAt, boolean paused) {}
 
     @GetMapping
     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
         Member m = members.ensure(jwt);
-        return new MeResponse(m.getId(), m.getEmail(), m.getDisplayName(), m.getJoinedAt());
+        return new MeResponse(m.getId(), m.getEmail(), m.getDisplayName(), m.getJoinedAt(), m.isRestricted());
     }
 }
