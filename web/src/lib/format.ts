@@ -56,6 +56,12 @@ export function shortDeparture(iso: string): string {
   return `${day} · ${time}`;
 }
 
+/** For the middle of a sentence: "5h ago", or "just now" (never "just now ago"). */
+export function agoPhrase(iso: string, now: Date = new Date()): string {
+  const a = ago(iso, now);
+  return a === "just now" ? a : `${a} ago`;
+}
+
 export function ago(iso: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60000));
   if (minutes < 1) return "just now";

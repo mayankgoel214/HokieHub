@@ -97,7 +97,7 @@ async function Blocked() {
   );
 }
 
-type Me = { paused: boolean };
+type Me = { paused: boolean; moderator: boolean };
 
 /** Whether this student is paused, then their listings (which link nowhere while paused). */
 async function Standing() {
@@ -109,6 +109,11 @@ async function Standing() {
         <p role="note" className="mt-5 rounded-[var(--radius-card)] border border-maroon bg-surface p-3.5 text-[13.5px] leading-snug text-ink">
           <b className="text-maroon">Your account is paused.</b> Several students reported it, so you cannot post or start new chats, and your listings are hidden. Your existing chats still work. Write to the HokieHub team to have it reviewed.
         </p>
+      )}
+      {me.ok && me.data.moderator && (
+        <Link href="/moderation" className="mt-5 flex h-12 items-center justify-center rounded-[14px] border border-maroon text-[15px] font-semibold text-maroon">
+          Review reports
+        </Link>
       )}
       <MyListings paused={paused} />
     </>

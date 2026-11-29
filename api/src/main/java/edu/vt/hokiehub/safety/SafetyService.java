@@ -4,11 +4,8 @@ import edu.vt.hokiehub.common.ApiProblems;
 import edu.vt.hokiehub.common.RateLimiter;
 import edu.vt.hokiehub.identity.Member;
 import edu.vt.hokiehub.identity.MemberService;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,7 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Report and block (decision 13). The thresholds act without a moderator: three reports from
  * different students hold a listing or pause a person. One report per student per target, and at
- * most ten a day, so one person cannot reach a threshold alone.
+ * most ten a day, so one person cannot reach a threshold alone. Reports from before a moderator's
+ * last decision (reviewed_at, V5) no longer count.
  */
 @Service
 public class SafetyService {
@@ -36,14 +34,12 @@ public class SafetyService {
     private final MemberService members;
     private final RateLimiter limits;
     private final TransactionTemplate tx;
-    private final Clock clock;
 
-    public SafetyService(JdbcClient db, MemberService members, RateLimiter limits, TransactionTemplate tx, Clock clock) {
+    public SafetyService(JdbcClient db, MemberService members, RateLimiter limits, TransactionTemplate tx) {
         this.db = db;
         this.members = members;
         this.limits = limits;
         this.tx = tx;
-        this.clock = clock;
     }
 
     public record Blocked(UUID id, String displayName, Instant blockedAt) {}
@@ -76,9 +72,10 @@ public class SafetyService {
                 throw ApiProblems.conflict(ALREADY_LISTING);
             }
             db.sql("""
-                            update listings set held_at = ? where id = ? and held_at is null
-                            and (select count(distinct reporter_id) from reports where listing_id = ?) >= ?""")
-                    .params(now(), listingId, listingId, THRESHOLD).update();
+                            update listings l set held_at = now() where l.id = ? and l.held_at is null
+                            and (select count(distinct r.reporter_id) from reports r where r.listing_id = ?
+                                 and r.created_at > coalesce(l.reviewed_at, '-infinity')) >= ?""")
+                    .params(listingId, listingId, THRESHOLD).update();
         });
     }
 
@@ -114,9 +111,10 @@ public class SafetyService {
                 throw ApiProblems.conflict(ALREADY_PERSON);
             }
             db.sql("""
-                            update members set restricted_at = ? where id = ? and restricted_at is null
-                            and (select count(distinct reporter_id) from reports where member_id = ?) >= ?""")
-                    .params(now(), memberId, memberId, THRESHOLD).update();
+                            update members m set restricted_at = now() where m.id = ? and m.restricted_at is null
+                            and (select count(distinct r.reporter_id) from reports r where r.member_id = ?
+                                 and r.created_at > coalesce(m.reviewed_at, '-infinity')) >= ?""")
+                    .params(memberId, memberId, THRESHOLD).update();
         });
     }
 
@@ -160,10 +158,6 @@ public class SafetyService {
         return new HashSet<>(db.sql("select blocked_id from blocks where blocker_id = ?").param(memberId).query(UUID.class).list());
     }
 
-    /** The Postgres driver binds OffsetDateTime, not Instant. */
-    private OffsetDateTime now() {
-        return clock.instant().atOffset(ZoneOffset.UTC);
-    }
 
     private void limit(Member me) {
         if (!limits.allow("report", me.getId().toString(), REPORTS_PER_DAY, Duration.ofDays(1))) {

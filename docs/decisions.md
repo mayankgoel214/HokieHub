@@ -84,3 +84,9 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Why no delete button:** deleting a listing deletes its conversations, so the person on the other side would lose the record of a deal. A reported listing also cannot be deleted (decision 13). Closing does everything a student wants from delete. The API still has delete for listings with no reports.
 **Also built:** a listing leaves the feed by itself once its ride has left, its game day has passed or its sublet has ended, using Blacksburg's date (game day itself still shows). A paused student sees why on the You tab.
 **Open:** whether students want to edit a listing's text or price. Not built; today they close it and post again.
+
+## 15. A Reports screen for moderators, with a log nobody can rewrite
+**Proposed, built 28 Nov 2026.** Moderators are a table (`moderators`) filled only with SQL, so no bug in the app can make someone a moderator. The screen lists hidden listings and paused people with each report's reason, note and time, never who reported. Decisions: put a listing back or close it for good; lift a pause or keep it. Each needs a written reason, and goes into `moderation_log` in the same transaction. The log has no foreign keys (it outlives deleted accounts) and a trigger refuses any update or delete, even from SQL.
+**Reports are spent by a decision:** after a moderator puts a listing back or decides about a person, only reports made after that decision count toward the next threshold of three. Otherwise a single new report would re-hide a listing that three old reports had already pushed over the line.
+**Not built:** reading the chats behind a person report from the screen (the SQL is in `docs/moderation.md`), and telling the owner or person the outcome outside the app.
+**Needs Mayank:** who the first moderators are.

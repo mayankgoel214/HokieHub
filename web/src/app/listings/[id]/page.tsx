@@ -11,7 +11,7 @@ import { ReportListingLink } from "@/components/safety/report-listing-link";
 import { controls } from "@/lib/my-listings";
 import { listing as getListing } from "@/lib/api";
 import { currentMember } from "@/lib/session";
-import { ago, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
+import { agoPhrase, bigDate, departureParts, dollars, LANE_LABEL, memberSince, priceParts, stayLength, stayMonths } from "@/lib/format";
 import type { Listing } from "@/lib/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,7 +92,7 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
 
         <Safety listing={l} />
         {me?.id !== l.owner.id && <ReportListingLink listingId={l.id} />}
-        <p className="mt-5 text-center text-[12.5px] text-ink-muted">Posted {ago(l.createdAt)} ago · Not affiliated with Virginia Tech.</p>
+        <p className="mt-5 text-center text-[12.5px] text-ink-muted">Posted {agoPhrase(l.createdAt)} · Not affiliated with Virginia Tech.</p>
       </article>
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-surface pb-[max(env(safe-area-inset-bottom),16px)] pt-3">

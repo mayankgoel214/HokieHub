@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, bigDate, daysUntil, departureParts, dollars, priceParts, stayLength, stayMonths, isSoon, keyLine, priceLabel, shortDate } from "./format";
+import { ago, agoPhrase, bigDate, daysUntil, departureParts, dollars, priceParts, stayLength, stayMonths, isSoon, keyLine, priceLabel, shortDate } from "./format";
 import type { Listing } from "./types";
 
 const base = { id: "1", title: "t", body: "", status: "OPEN" as const, held: false, createdAt: "2026-11-27T12:00:00Z", owner: { id: "o", displayName: "Jane D.", verifiedVt: true, memberSince: "2025-08-20T12:00:00Z" } };
@@ -30,6 +30,12 @@ describe("dates", () => {
   it("shows ride times in Blacksburg time", () => {
     const ride: Listing = { ...base, kind: "RIDE", priceCents: 2000, details: { role: "OFFERING", origin: "Blacksburg", destination: "Tysons", departsAt: "2026-12-12T19:00:00Z", seats: 3 } };
     expect(keyLine(ride)).toBe("3 seats · Sat, Dec 12 · 2 PM");
+  });
+
+  it("reads as a phrase in a sentence, never \"just now ago\"", () => {
+    const now = new Date("2026-11-27T12:00:00Z");
+    expect(agoPhrase("2026-11-27T11:59:40Z", now)).toBe("just now");
+    expect(agoPhrase("2026-11-27T07:00:00Z", now)).toBe("5h ago");
   });
 
   it("says how long ago, briefly", () => {

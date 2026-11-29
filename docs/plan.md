@@ -57,7 +57,8 @@ Each plan ends with tests passing, the app used for real in a phone-sized browse
 - [x] Listings whose ride has left, game was played or sublet ended leave the feed on their own, by Blacksburg's date. A filter in the feed query, so no scheduled job is needed; the page stays reachable from old chats.
 
 ## Next, before real students
-- An admin screen for held listings and paused people, with an audit log of who decided what.
+- [x] The Reports screen for held listings and paused people, with an append-only audit log (decision 15).
+- Reading the chats behind a report about a person from the screen (today: the SQL in `docs/moderation.md`).
 - Tell an owner when their listing is held, and a person when they are paused, outside the app too (email or push). In the app it is done.
 - A real contact address for "write to the HokieHub team" (needs Mayank).
 

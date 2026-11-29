@@ -1,5 +1,6 @@
 package edu.vt.hokiehub.identity;
 
+import edu.vt.hokiehub.moderation.ModerationService;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,17 +14,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class MeController {
 
     private final MemberService members;
+    private final ModerationService moderation;
 
-    public MeController(MemberService members) {
+    public MeController(MemberService members, ModerationService moderation) {
         this.members = members;
+        this.moderation = moderation;
     }
 
     /** paused: three students reported this person (decision 13), so they cannot post or start chats. */
-    public record MeResponse(UUID id, String email, String displayName, Instant joinedAt, boolean paused) {}
+    public record MeResponse(UUID id, String email, String displayName, Instant joinedAt, boolean paused, boolean moderator) {}
 
     @GetMapping
     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
         Member m = members.ensure(jwt);
-        return new MeResponse(m.getId(), m.getEmail(), m.getDisplayName(), m.getJoinedAt(), m.isRestricted());
+        return new MeResponse(m.getId(), m.getEmail(), m.getDisplayName(), m.getJoinedAt(), m.isRestricted(), moderation.isModerator(m.getId()));
     }
 }
