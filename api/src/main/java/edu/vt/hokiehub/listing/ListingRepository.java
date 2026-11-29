@@ -15,7 +15,7 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
      */
     @Query(value = """
             select l.id from listings l
-            where l.status = 'OPEN'
+            where l.status = 'OPEN' and l.held_at is null
               and (cast(:kind as text) is null or l.kind = cast(:kind as text))
               and (cast(:q as text) is null or l.search @@ websearch_to_tsquery('english', cast(:q as text)))
             order by

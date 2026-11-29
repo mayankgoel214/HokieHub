@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ListingService {
 
     static final int MAX_PAGE_SIZE = 50;
+    public static final String PAUSED =
+            "Your account is paused after reports from other students. Write to the HokieHub team to review it.";
     /** Nobody scrolls 200 pages; the cap also keeps page * size far from int overflow. */
     static final int MAX_PAGE = 200;
 
@@ -39,6 +41,9 @@ public class ListingService {
             throw ApiProblems.brokenRules(errors);
         }
         Member owner = members.ensure(caller);
+        if (owner.isRestricted()) {
+            throw ApiProblems.forbidden(PAUSED);
+        }
         Listing listing = switch (draft) {
             case ListingDraft.SubletDraft d -> new Sublet(owner, d, clock.instant());
             case ListingDraft.TicketDraft d -> new Ticket(owner, d, clock.instant());
@@ -69,6 +74,7 @@ public class ListingService {
     @Transactional(readOnly = true)
     public ListingView get(UUID id) {
         return listings.findWithOwnerByIdIn(List.of(id)).stream()
+                .filter(l -> !l.isHeld()) // a held listing is gone for everyone but its owner
                 .findFirst()
                 .map(ListingView::of)
                 .orElseThrow(() -> ApiProblems.notFound("That listing"));

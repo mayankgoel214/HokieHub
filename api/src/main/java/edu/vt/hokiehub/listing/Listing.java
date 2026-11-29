@@ -55,6 +55,10 @@ public abstract class Listing {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Set by three reports from different students (decision 13); held listings leave the feed. */
+    @Column(name = "held_at")
+    private Instant heldAt;
+
     protected Listing() {}
 
     protected Listing(Member owner, String title, String body, int priceCents, Instant now) {
@@ -93,4 +97,5 @@ public abstract class Listing {
     public int getPriceCents() { return priceCents; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+    public boolean isHeld() { return heldAt != null; }
 }

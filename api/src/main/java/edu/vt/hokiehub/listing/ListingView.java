@@ -12,6 +12,7 @@ public record ListingView(
         String body,
         int priceCents,
         Status status,
+        boolean held,
         Instant createdAt,
         Owner owner,
         Details details) {
@@ -36,6 +37,6 @@ public record ListingView(
         // Every member passed VtMemberTokenValidator, so every owner is a verified VT address.
         Owner owner = new Owner(l.getOwner().getId(), l.getOwner().getDisplayName(), true, l.getOwner().getJoinedAt());
         return new ListingView(l.getId(), l.kind(), l.getTitle(), l.getBody(), l.getPriceCents(),
-                l.getStatus(), l.getCreatedAt(), owner, details);
+                l.getStatus(), l.isHeld(), l.getCreatedAt(), owner, details);
     }
 }

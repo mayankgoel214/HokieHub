@@ -23,10 +23,15 @@ public class Member {
     @Column(name = "joined_at", nullable = false, insertable = false, updatable = false)
     private Instant joinedAt;
 
+    /** Set by three reports from different students (decision 13): no new listings or chats. */
+    @Column(name = "restricted_at", insertable = false, updatable = false)
+    private Instant restrictedAt;
+
     protected Member() {}
 
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getDisplayName() { return displayName; }
     public Instant getJoinedAt() { return joinedAt; }
+    public boolean isRestricted() { return restrictedAt != null; }
 }

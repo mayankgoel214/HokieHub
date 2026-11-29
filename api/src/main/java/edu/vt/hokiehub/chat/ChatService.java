@@ -12,6 +12,8 @@ import edu.vt.hokiehub.identity.Member;
 import edu.vt.hokiehub.identity.MemberService;
 import edu.vt.hokiehub.listing.Listing;
 import edu.vt.hokiehub.listing.ListingRepository;
+import edu.vt.hokiehub.listing.ListingService;
+import edu.vt.hokiehub.safety.SafetyService;
 import edu.vt.hokiehub.listing.Status;
 import java.time.Clock;
 import java.time.Duration;
@@ -38,6 +40,8 @@ public class ChatService {
     static final int MESSAGES_PER_MINUTE = 20;
     static final int NEW_CONVERSATIONS_PER_HOUR = 30;
     static final int LIST_LIMIT = 100;
+    /** The same words whoever blocked whom, so a blocked person is never told they were blocked. */
+    static final String BLOCKED = "You can no longer message this person.";
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -46,10 +50,12 @@ public class ChatService {
     private final RateLimiter limits;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final SafetyService safety;
     private final Clock clock;
 
     public ChatService(ConversationRepository conversations, MessageRepository messages, ListingRepository listings,
-            MemberService members, RateLimiter limits, ApplicationEventPublisher events, TransactionTemplate tx, Clock clock) {
+            MemberService members, RateLimiter limits, ApplicationEventPublisher events, TransactionTemplate tx,
+            SafetyService safety, Clock clock) {
         this.conversations = conversations;
         this.messages = messages;
         this.listings = listings;
@@ -57,6 +63,7 @@ public class ChatService {
         this.limits = limits;
         this.events = events;
         this.tx = tx;
+        this.safety = safety;
         this.clock = clock;
     }
 
@@ -64,10 +71,18 @@ public class ChatService {
     @Transactional
     public ConversationView start(Jwt caller, UUID listingId) {
         Member asker = members.ensure(caller);
-        Listing listing = listings.findById(listingId).orElseThrow(() -> ApiProblems.notFound("That listing"));
+        Listing listing = listings.findById(listingId)
+                .filter(l -> !l.isHeld()) // held after reports: no new chats (decision 13)
+                .orElseThrow(() -> ApiProblems.notFound("That listing"));
         var existing = conversations.findByListingIdAndAskerId(listingId, asker.getId());
         if (existing.isPresent()) {
             return view(existing.get(), asker.getId(), null);
+        }
+        if (asker.isRestricted()) {
+            throw ApiProblems.forbidden(ListingService.PAUSED);
+        }
+        if (safety.blockedEitherWay(asker.getId(), listing.getOwner().getId())) {
+            throw ApiProblems.forbidden(BLOCKED);
         }
         if (listing.isOwnedBy(asker.getId())) {
             throw ApiProblems.conflict("This is your own listing.");
@@ -86,7 +101,10 @@ public class ChatService {
     @Transactional(readOnly = true)
     public List<ConversationView> mine(Jwt caller) {
         UUID me = UUID.fromString(caller.getSubject());
-        List<Conversation> list = conversations.findForMember(me, PageRequest.of(0, LIST_LIMIT));
+        var blocked = safety.blockedBy(me);
+        List<Conversation> list = conversations.findForMember(me, PageRequest.of(0, LIST_LIMIT)).stream()
+                .filter(c -> !blocked.contains(c.other(me).getId()))
+                .toList();
         if (list.isEmpty()) return List.of();
         Map<UUID, Message> last = messages.findLastOfEach(list.stream().map(Conversation::getId).toList()).stream()
                 .collect(Collectors.toMap(Message::getConversationId, Function.identity()));
@@ -121,6 +139,9 @@ public class ChatService {
         }
         return tx.execute(status -> {
             Conversation c = participant(conversationId, me);
+            if (safety.blockedEitherWay(me, c.other(me).getId())) {
+                throw ApiProblems.forbidden(BLOCKED);
+            }
             Instant now = clock.instant();
             Message saved = messages.save(new Message(c.getId(), me, body, now));
             c.touched(now);
