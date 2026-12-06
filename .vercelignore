@@ -1,0 +1,13 @@
+# Vercel builds only the web app (project root directory "web"). Upload nothing else: the
+# Vercel CLI does not read .gitignore and would otherwise send .env, the API and the Supabase
+# signing key (5 Dec 2026). Same syntax as .gitignore.
+/*
+!/web
+/web/node_modules
+/web/.next
+**/.env
+**/.env.*
+!/web/.env.example
+**/*.pem
+**/*.key
+**/signing_keys.json
