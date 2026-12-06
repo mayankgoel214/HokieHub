@@ -43,6 +43,7 @@ Drafting a listing from a photo (decisions 17, 18) uses Gemini and is off unless
 - Demo data is a repeatable migration (`db/demo/R__*.sql`, idempotent), never numbered. A numbered demo migration (V1000) once blocked every later schema migration on databases with the demo loaded; `DemoDataIT` guards it.
 - Never print or commit secrets. Keys live in `.env.local` (gitignored).
 - Never run `vercel link` or `vercel env pull` in the repo root: the CLI rewrites the root `.env.local` with the Vercel project's variables (it did on 5 Dec 2026). Deploy with `vercel deploy --cwd` from a folder that is already linked, or use the Vercel API.
+- The Vercel CLI does not read `.gitignore`; `.vercelignore` keeps every upload to the `web` folder. Never delete or loosen it. A project's first CLI deploy goes to production, not preview.
 - Every write endpoint goes through one ownership check in the service layer.
 - No money moves through the app. Students pay each other off platform.
 - Do not use Virginia Tech logos, the HokieBird or the VT wordmark. Colors and campus textures only.
