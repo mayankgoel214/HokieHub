@@ -111,7 +111,10 @@ public class GeminiDrafter {
             return Optional.empty();
         }
         try {
-            return Optional.of(JSON.readValue(text, Suggestion.class));
+            Suggestion suggestion = JSON.readValue(text, Suggestion.class);
+            // No content logged (it could carry what a photo showed), only whether it was usable.
+            log.info("Gemini draft: sellable={}, category={}", suggestion.sellable(), suggestion.category());
+            return Optional.of(suggestion);
         } catch (Exception e) { // not JSON, or a category we do not have
             log.warn("Gemini's draft did not parse");
             return Optional.empty();
