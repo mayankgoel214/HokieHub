@@ -42,6 +42,7 @@ Drafting a listing from a photo (decisions 17, 18) uses Gemini and is off unless
 - A demo database created before 28 Nov 2026 still has a `V1000` row in `flyway_schema_history`; delete that row once (or reset the volume) and restart the API.
 - Demo data is a repeatable migration (`db/demo/R__*.sql`, idempotent), never numbered. A numbered demo migration (V1000) once blocked every later schema migration on databases with the demo loaded; `DemoDataIT` guards it.
 - Never print or commit secrets. Keys live in `.env.local` (gitignored).
+- Never run `vercel link` or `vercel env pull` in the repo root: the CLI rewrites the root `.env.local` with the Vercel project's variables (it did on 5 Dec 2026). Deploy with `vercel deploy --cwd` from a folder that is already linked, or use the Vercel API.
 - Every write endpoint goes through one ownership check in the service layer.
 - No money moves through the app. Students pay each other off platform.
 - Do not use Virginia Tech logos, the HokieBird or the VT wordmark. Colors and campus textures only.
