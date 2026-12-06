@@ -117,3 +117,9 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Privacy, needs Mayank:** Google's pricing page says free-tier content is used to improve Google's products and paid-tier content is not. Student photos should go only through a key on a project with billing turned on. The screen tells students their photo goes to Google's Gemini.
 **Where the key goes:** `GEMINI_API_KEY=` in the root `.env` (gitignored; `.env.example` shows the shape). Docker Compose reads it.
 **Unverified:** real draft quality, as in decision 17. The SDK talks to the real API by its default address, which the tests do not exercise (they point it at a local fake).
+
+## 19. Where the rebuild runs
+**Proposed, 5 Dec 2026.** Web on a new Vercel project (the v1 project keeps deploying `main`), the API on Google Cloud Run (the same Google account that bills the Gemini key), database, sign-in and photos on one Supabase project, Redis on Upstash, sign-in email through Resend. About $0 a month as a demo; Supabase Pro and one warm API instance (about $35 a month together, partly estimated) at a real launch.
+**Why:** each piece runs what we already have with no code rewrite, every piece has a free start, and nothing touches the live v1. The full reasoning, costs, trade-offs and order of work are in `docs/hosting.md`.
+**Most important security step:** turn off Supabase's Data API for `public`, because our tables there have no row-level security (only the API reads them).
+**Needs Mayank:** the accounts, a domain for sign-in email, and a yes to push `rebuild`.
