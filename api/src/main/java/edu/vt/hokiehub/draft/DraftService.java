@@ -18,8 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * A photo in, a suggested Market listing out (decision 17). Nothing is stored. The order: is it
- * on, is the student allowed, the daily limits, the same photo rebuild as an upload, then Claude,
- * then HokieHub's own rules over the answer. No database transaction is held while Claude thinks.
+ * on, is the student allowed, the daily limits, the same photo rebuild as an upload, then Gemini,
+ * then HokieHub's own rules over the answer. No database transaction is held while Gemini thinks.
  */
 @Service
 public class DraftService {
@@ -33,20 +33,20 @@ public class DraftService {
     /** Each draft holds a call open for several seconds; four at once is plenty and caps the bill rate. */
     private final Semaphore inFlight = new Semaphore(4, true);
 
-    private final ClaudeDrafter claude;
+    private final GeminiDrafter gemini;
     private final PhotoService photos;
     private final MemberService members;
     private final RateLimiter limits;
 
-    public DraftService(ClaudeDrafter claude, PhotoService photos, MemberService members, RateLimiter limits) {
-        this.claude = claude;
+    public DraftService(GeminiDrafter gemini, PhotoService photos, MemberService members, RateLimiter limits) {
+        this.gemini = gemini;
         this.photos = photos;
         this.members = members;
         this.limits = limits;
     }
 
     public Draft draft(Jwt caller, MultipartFile file) {
-        if (!claude.enabled()) {
+        if (!gemini.enabled()) {
             throw ApiProblems.offForToday("Drafting from a photo is not switched on. Fill in the details yourself.");
         }
         if (members.ensure(caller).isRestricted()) {
@@ -62,15 +62,15 @@ public class DraftService {
         }
         boolean acquired = false;
         try {
-            // Slot wait + one Claude call (no retry) stays well under the page's 45 second wait.
+            // Slot wait + one Gemini call (no retry) stays well under the page's 45 second wait.
             acquired = inFlight.tryAcquire(5, TimeUnit.SECONDS);
             if (!acquired) {
                 throw ApiProblems.busy("Lots of drafts right now. Try again in a minute, or fill it in yourself.");
             }
-            return claude.suggest(photo.jpeg()).flatMap(DraftRules::tidy)
+            return gemini.suggest(photo.jpeg()).flatMap(DraftRules::tidy)
                     .orElseThrow(() -> ApiProblems.brokenRules(Map.of("file", FILL_IT_IN)));
-        } catch (ClaudeDrafter.Unavailable e) {
-            log.warn("Draft call to Claude failed", e.getCause()); // a bad key or model name shows up here
+        } catch (GeminiDrafter.Unavailable e) {
+            log.warn("Draft call to Gemini failed", e.getCause()); // a bad key or model name shows up here
             throw ApiProblems.busy("Drafting is not working right now. Fill in the details yourself.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

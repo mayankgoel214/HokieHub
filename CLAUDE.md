@@ -28,7 +28,7 @@ scripts/mvn.sh verify                        # adds Testcontainers integration t
 cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
-Drafting a listing from a photo (decision 17) is off unless `ANTHROPIC_API_KEY` is exported before `docker compose up`. Tests never call the real Claude API: `FakeClaude` in the test support plays it locally. Never run anything that spends on the real API without Mayank's yes.
+Drafting a listing from a photo (decisions 17, 18) uses Gemini and is off unless `GEMINI_API_KEY` is set in the root `.env` (gitignored) before `docker compose up`. Never read or print that file. Tests never call the real Gemini API: `FakeGemini` in the test support plays it locally. Never run anything that spends on the real API without Mayank's yes.
 
 ## Earlier version: reference only
 - The first HokieHub (Next.js + Spring Boot 3.5 marketplace, live at hokiehub.vercel.app) is tagged `v1-final` and checked out read-only at `~/projects/HokieHub-v1`.

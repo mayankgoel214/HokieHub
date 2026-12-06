@@ -1,6 +1,6 @@
 package edu.vt.hokiehub.identity;
 
-import edu.vt.hokiehub.draft.ClaudeDrafter;
+import edu.vt.hokiehub.draft.GeminiDrafter;
 import edu.vt.hokiehub.moderation.ModerationService;
 import java.time.Instant;
 import java.util.UUID;
@@ -16,9 +16,9 @@ public class MeController {
 
     private final MemberService members;
     private final ModerationService moderation;
-    private final ClaudeDrafter drafter;
+    private final GeminiDrafter drafter;
 
-    public MeController(MemberService members, ModerationService moderation, ClaudeDrafter drafter) {
+    public MeController(MemberService members, ModerationService moderation, GeminiDrafter drafter) {
         this.members = members;
         this.moderation = moderation;
         this.drafter = drafter;

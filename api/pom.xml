@@ -77,11 +77,11 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
-		<!-- Drafting a listing from a photo (decision 17): the official Anthropic SDK. -->
+		<!-- Drafting a listing from a photo (decision 18): Google's official Gen AI SDK for Gemini. -->
 		<dependency>
-			<groupId>com.anthropic</groupId>
-			<artifactId>anthropic-java</artifactId>
-			<version>3.14.0</version>
+			<groupId>com.google.genai</groupId>
+			<artifactId>google-genai</artifactId>
+			<version>2.7.0</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>

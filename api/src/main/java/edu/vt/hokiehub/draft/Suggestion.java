@@ -5,7 +5,7 @@ import edu.vt.hokiehub.listing.ItemCategory;
 import edu.vt.hokiehub.listing.ItemCondition;
 
 /**
- * The shape Claude must answer in (decision 17). The SDK turns this record into the JSON schema
+ * The shape Gemini must answer in (decisions 17, 18). GeminiDrafter turns this record into the JSON schema
  * sent as structured output, so the category and condition can only be one of HokieHub's own.
  * Dollars, not cents: whole numbers are what the model reasons in best.
  */

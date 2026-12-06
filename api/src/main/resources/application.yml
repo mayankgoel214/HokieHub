@@ -57,10 +57,10 @@ hokiehub:
     secret-key: ${PHOTOS_S3_SECRET_KEY:local-only}
     bucket: ${PHOTOS_BUCKET:listing-photos}
     public-base-url: ${PHOTOS_PUBLIC_BASE_URL:http://localhost:9095/listing-photos}
-  # Drafting a Market listing from a photo (decision 17). Off until ANTHROPIC_API_KEY is set.
+  # Drafting a Market listing from a photo (decisions 17, 18). Off until GEMINI_API_KEY is set.
   drafts:
-    api-key: ${ANTHROPIC_API_KEY:}
-    model: ${DRAFTS_MODEL:claude-opus-5-5}
+    api-key: ${GEMINI_API_KEY:}
+    model: ${DRAFTS_MODEL:gemini-3.8-flash}
     timeout: 25s
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}

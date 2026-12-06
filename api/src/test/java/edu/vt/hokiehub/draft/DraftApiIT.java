@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import edu.vt.hokiehub.photo.PhotoProcessorTest;
 import edu.vt.hokiehub.support.ApiIT;
-import edu.vt.hokiehub.support.FakeClaude;
+import edu.vt.hokiehub.support.FakeGemini;
 import edu.vt.hokiehub.support.TestTokens;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -24,7 +24,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Decision 17: a photo in, a suggested Market listing out. Claude is a local fake here, never the real API. */
+/** Decisions 17 and 18: a photo in, a suggested Market listing out. Gemini is a local fake here, never the real API. */
 @ApiIT
 class DraftApiIT {
 
@@ -43,7 +43,7 @@ class DraftApiIT {
     void setUp() {
         redis.getConnectionFactory().getConnection().serverCommands().flushAll();
         alice = TestTokens.member(UUID.randomUUID(), "alice" + UUID.randomUUID().toString().substring(0, 5) + "@vt.edu");
-        FakeClaude.answers(FRIDGE);
+        FakeGemini.answers(FRIDGE);
     }
 
     static MockMultipartFile photo() throws Exception {
@@ -68,23 +68,22 @@ class DraftApiIT {
                 .andExpect(jsonPath("$.priceReason").value("Used ones sell for about half of retail."));
     }
 
-    /** What leaves HokieHub: the rebuilt JPEG (no location), our model, refusal fallback on, a schema for the answer. */
+    /** What leaves HokieHub: the rebuilt JPEG (no location), our model, a JSON schema for the answer, low thinking. */
     @Test
-    void onlyTheCleanedPhotoIsSentToClaude() throws Exception {
+    void onlyTheCleanedPhotoIsSentToGemini() throws Exception {
         draft(alice, photo()).andExpect(status().isOk());
 
-        List<FakeClaude.Request> sent = FakeClaude.requests();
+        List<FakeGemini.Request> sent = FakeGemini.requests();
         assertThat(sent).hasSize(1);
-        FakeClaude.Request r = sent.getFirst();
-        assertThat(r.path()).isEqualTo("/v1/messages");
-        assertThat(r.header("authorization")).isEqualTo("Bearer test-key-not-real"); // SDK 3.x sends every key this way
-        assertThat(r.header("anthropic-beta")).contains("server-side-fallback-2026-07-01");
-        assertThat((String) JsonPath.read(r.body(), "$.model")).isEqualTo("claude-opus-5-5");
-        assertThat((String) JsonPath.read(r.body(), "$.fallbacks")).isEqualTo("default");
-        assertThat((String) JsonPath.read(r.body(), "$.output_config.format.type")).isEqualTo("json_schema");
+        FakeGemini.Request r = sent.getFirst();
+        assertThat(r.path()).isEqualTo("/v1beta/models/gemini-3.8-flash:generateContent"); // where structured output lives
+        assertThat(r.header("x-goog-api-key")).isEqualTo("test-key-not-real");
+        assertThat((String) JsonPath.read(r.body(), "$.generationConfig.responseMimeType")).isEqualTo("application/json");
+        List<String> categories = JsonPath.read(r.body(), "$.generationConfig.responseJsonSchema.properties.category.enum");
+        assertThat(categories).contains("KITCHEN", "SERVICES", "OTHER");
         assertThat(r.body()).doesNotContain("IMG_0042");
 
-        List<String> images = JsonPath.read(r.body(), "$.messages[0].content[?(@.type == 'image')].source.data");
+        List<String> images = JsonPath.read(r.body(), "$.contents[0].parts[*].inlineData.data");
         assertThat(images).hasSize(1);
         byte[] jpeg = Base64.getDecoder().decode(images.getFirst());
         assertThat(jpeg[0] & 0xFF).isEqualTo(0xFF);
@@ -94,33 +93,37 @@ class DraftApiIT {
 
     @Test
     void aPhotoOfSomethingNotForSaleAsksTheStudentToFillItIn() throws Exception {
-        FakeClaude.answers("""
+        FakeGemini.answers("""
                 {"sellable":false,"title":"","category":"OTHER","condition":"GOOD","description":"","lowDollars":0,"highDollars":0,"priceReason":""}""");
         draft(alice, photo()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.file").exists());
     }
 
     @Test
-    void aRefusalAsksTheStudentToFillItIn() throws Exception {
-        FakeClaude.refuses();
+    void aPhotoBlockedBySafetyFiltersAsksTheStudentToFillItIn() throws Exception {
+        FakeGemini.blocks();
+        draft(alice, photo()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.file").exists());
+        FakeGemini.stopsForSafety();
         draft(alice, photo()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.file").exists());
     }
 
     @Test
     void anAnswerThatIsNotTheAgreedShapeIsTreatedAsNoDraft() throws Exception {
-        FakeClaude.answers("Sure! This looks like a fridge.");
+        FakeGemini.answers("Sure! This looks like a fridge.");
         draft(alice, photo()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.file").exists());
     }
 
     @Test
-    void whenClaudeIsDownTheStudentIsToldToFillItIn() throws Exception {
-        FakeClaude.fails(500);
+    void whenGeminiIsDownTheStudentIsToldToFillItIn() throws Exception {
+        FakeGemini.fails(500);
         draft(alice, photo()).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail").exists());
+        FakeGemini.fails(400); // a wrong model name or a bad key is our fault, not the student's: same answer, and logged
+        draft(alice, photo()).andExpect(status().isServiceUnavailable());
     }
 
     @Test
     void signedOutIsRefused() throws Exception {
         draft(null, photo()).andExpect(status().isUnauthorized());
-        assertThat(FakeClaude.requests()).isEmpty();
+        assertThat(FakeGemini.requests()).isEmpty();
     }
 
     @Test
@@ -128,14 +131,14 @@ class DraftApiIT {
         String id = JsonPath.read(mvc.perform(get("/api/me").header("Authorization", "Bearer " + alice)).andReturn().getResponse().getContentAsString(), "$.id");
         jdbc.update("update members set restricted_at = now() where id = ?::uuid", id);
         draft(alice, photo()).andExpect(status().isForbidden());
-        assertThat(FakeClaude.requests()).isEmpty();
+        assertThat(FakeGemini.requests()).isEmpty();
     }
 
     @Test
     void aFileThatIsNotAPhotoIsRefusedBeforeAnythingIsSent() throws Exception {
         draft(alice, new MockMultipartFile("file", "x.jpg", "image/jpeg", "<script>".getBytes(StandardCharsets.UTF_8)))
                 .andExpect(status().isUnprocessableContent());
-        assertThat(FakeClaude.requests()).isEmpty();
+        assertThat(FakeGemini.requests()).isEmpty();
     }
 
     @Test
@@ -144,7 +147,7 @@ class DraftApiIT {
             draft(alice, photo()).andExpect(status().isOk());
         }
         draft(alice, photo()).andExpect(status().isTooManyRequests());
-        assertThat(FakeClaude.requests()).hasSize(DraftService.PER_STUDENT_PER_DAY);
+        assertThat(FakeGemini.requests()).hasSize(DraftService.PER_STUDENT_PER_DAY);
     }
 
     @Test

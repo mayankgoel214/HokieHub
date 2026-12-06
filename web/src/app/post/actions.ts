@@ -32,7 +32,7 @@ export type Drafted = { ok: true; draft: Draft } | { ok: false; error: string; o
 
 /**
  * Sends one photo for a suggested Market listing (decision 17). Nothing is posted or stored. The
- * wait is longer than other calls because Claude looks at the photo; past it, the student types.
+ * wait is longer than other calls because Gemini looks at the photo; past it, the student types.
  */
 export async function draftFromPhoto(form: FormData): Promise<Drafted> {
   const file = form.get("file");
@@ -44,7 +44,7 @@ export async function draftFromPhoto(form: FormData): Promise<Drafted> {
   if (result.reason === "signed-out") return { ok: false, error: "Sign in again to use a photo." };
   if (result.reason === "unreachable") return { ok: false, error: "That took too long. Fill in the details yourself, or try again." };
   // Switched off, resting for the day, over the daily limit, or paused: offering the button again would not help.
-  // A plain 503 (busy, or Claude briefly down) keeps it: the student is told to try again in a minute.
+  // A plain 503 (busy, or Gemini briefly down) keeps it: the student is told to try again in a minute.
   const off = result.status === 403 || result.status === 429 || result.retry === false;
   return { ok: false, error: result.detail ?? "Could not draft from that photo. Fill in the details yourself.", off };
 }

@@ -15,7 +15,7 @@ type State =
 /**
  * "Start from a photo" in the Market lane (decision 17). It drafts from the first chosen photo, or
  * asks for one and adds it to the listing's photos. The student is told, before tapping, that the
- * photo goes to Claude; the form only ever gets suggestions they can see and change.
+ * photo goes to Google's Gemini; the form only ever gets suggestions they can see and change.
  */
 export function DraftFromPhoto({ photos, onPick, onDraft, onUsePrice }: {
   photos: File[];
@@ -90,7 +90,7 @@ export function DraftFromPhoto({ photos, onPick, onDraft, onUsePrice }: {
         >
           {use === "0" ? "List it free" : `Use $${use}`}
         </button>
-        <p className="mt-2 text-[12px] text-ink-muted">A suggestion from Claude. It can be wrong about brand, size or condition.</p>
+        <p className="mt-2 text-[12px] text-ink-muted">A suggestion from Gemini. It can be wrong about brand, size or condition.</p>
       </div>
     );
   }
@@ -100,7 +100,7 @@ export function DraftFromPhoto({ photos, onPick, onDraft, onUsePrice }: {
     <div className="mb-4 rounded-[var(--radius-card)] border border-stone-200 bg-surface p-3" aria-busy={looking}>
       <b className="block text-[15px] text-ink">Start from a photo</b>
       <p className="mt-1 text-[13px] leading-snug text-ink-muted">
-        We suggest a title, category, condition and price, and you check it all before posting. The photo, with location removed, is sent to Anthropic&apos;s Claude to write the suggestion.
+        We suggest a title, category, condition and price, and you check it all before posting. The photo, with location removed, is sent to Google&apos;s Gemini to write the suggestion.
       </p>
       {state.at === "failed" && <p role="status" className="mt-2 text-[13px] text-maroon">{state.message}</p>}
       {photos.length > 0 ? (
