@@ -8,6 +8,12 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/hokiehub}
     username: ${DATABASE_USER:hokiehub}
     password: ${DATABASE_PASSWORD:hokiehub}
+  flyway:
+    # On Supabase the public schema already holds the sign-in hook functions, so the first start
+    # would see a "non-empty schema". Baseline at 0 then runs V1 onward; on a database that already
+    # has a history table this setting does nothing. Off locally and in tests.
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:false}
+    baseline-version: 0
   jpa:
     open-in-view: false
     hibernate:
@@ -17,6 +23,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6380}
       password: ${REDIS_PASSWORD:}
+      # Hosted Redis (Upstash, decision 19) only accepts encrypted connections; local Redis does not use them.
+      ssl:
+        enabled: ${REDIS_SSL:false}
       # Short timeouts: Redis is only for rate limits and live fan-out, both of which fail open,
       # so a slow Redis must never hold a request (or a database connection) for long.
       timeout: 500ms
