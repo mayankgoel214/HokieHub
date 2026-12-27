@@ -9,8 +9,11 @@ RUN mvn -q -B package -DskipTests
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
+# The same Redis the tests run. Used only with LOCAL_REDIS=true (start.sh).
+COPY --from=redis:7-alpine /usr/local/bin/redis-server /usr/local/bin/
 RUN addgroup -S app && adduser -S app -G app
 USER app
 COPY --from=build /app/target/api-*.jar app.jar
+COPY start.sh .
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+ENTRYPOINT ["./start.sh"]
