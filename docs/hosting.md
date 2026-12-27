@@ -1,5 +1,49 @@
 # Hosting the rebuild
 
+## Launch plan on Neon (27 Dec 2026)
+
+Proposed. Nothing here is set up. It replaces the Supabase plan below, which is kept for reference.
+Prices are from the vendors' own pages, read on 27 Dec 2026.
+
+| Piece | Pick | Free allowance | Why, and the runner-up |
+|---|---|---|---|
+| Database | Neon | 1 GB, 100 compute hours a month, no card | Tested on a copy |
+| Photos | Neon Object Storage | 5 GB; 5 GB a month of downloads, shared with the database | Same account, S3 protocol, public-read buckets. Runner-up Cloudflare R2: 10 GB and free downloads, but needs its checkout step and our own domain |
+| Server | Fly.io, shared-cpu-1x with 512 MB | $5 of use a month, card needed | About $3.69 a month (2.19 plus 0.25 GB at $6), so inside the allowance and always awake. Runner-up Cloud Run |
+| Code emails | Brevo | 300 a day, no card | Separate from Lobbyee. Resend is 100 a day, and one account would share that with Lobbyee |
+| Website | New Vercel project, Hobby | $0, non-commercial | As before |
+| Redis | Inside the server's own machine | $0 | Upstash allows one free database per account |
+
+**Why not Cloud Run first:** an open chat counts as active time. The free tier is about 66 hours a
+month at 1 CPU, then about 7 cents an hour, and it takes 11 seconds to wake. It stays the fallback:
+`scripts/deploy-api.sh` already targets it.
+
+**Measured locally on the Neon copy:** with a 512 MB limit and 1 CPU the API starts in 11 seconds,
+uses about 340 MB, and accepts photo uploads. **Not yet proven:** a shared Fly CPU, Redis in the same
+machine, load from many students, Neon's real photo storage (tests used the local S3 stand-in),
+and whether codes land in vt.edu inboxes rather than spam.
+
+**Before inviting students (Claude):** a code limit per email address, a bot check (Turnstile), a
+Brevo sender, Redis in the image, Fly config, then the `launch-check` and `security-audit` skills.
+Start with a fresh, empty database, not the demo copy.
+
+**The old version:** its Railway API last failed to deploy on 29 Aug 2026 and is stopped. Its Postgres
+is offline but the volume still holds 201 MB (including Postgres's own files, so not proof of users).
+To count users: Supabase dashboard, the old HokieHub project, Authentication, Users. Or start the
+Railway Postgres briefly and count rows in `users`. Do not delete either until that is known.
+
+**Needs Mayank:** the Fly and Brevo accounts, the user count, and a yes to push, create the keys and deploy.
+
+Sources: https://neon.com/pricing, https://neon.com/docs/storage/overview, https://fly.io/pricing/,
+https://fly.io/changelog/introducing-the-free-plan.md, https://cloud.google.com/run/pricing,
+https://docs.cloud.google.com/run/docs/triggering/websockets,
+https://help.brevo.com/hc/en-us/articles/208580669, https://resend.com/pricing,
+https://developers.cloudflare.com/r2/pricing/, https://upstash.com/docs/redis/overall/pricing
+
+---
+
+# Earlier plan, on Supabase
+
 Written 5 Dec 2026. Proposed (decision 19); nothing here is set up yet. Prices are from the
 sources at the bottom, read on 5 Dec 2026, and some come from third-party summaries rather than
 the vendors' own pages: check each pricing page when signing up.
