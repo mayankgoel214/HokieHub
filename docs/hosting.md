@@ -2,7 +2,7 @@
 
 ## Launch plan on Neon (27 Dec 2026)
 
-Proposed. Nothing here is set up. It replaces the Supabase plan below, which is kept for reference.
+Proposed. No account or service here is set up. It replaces the Supabase plan below, which is kept for reference.
 Prices are from the vendors' own pages, read on 27 Dec 2026.
 
 | Piece | Pick | Free allowance | Why, and the runner-up |
@@ -23,16 +23,35 @@ uses about 340 MB, and accepts photo uploads. **Not yet proven:** a shared Fly C
 machine, load from many students, Neon's real photo storage (tests used the local S3 stand-in),
 and whether codes land in vt.edu inboxes rather than spam.
 
-**Before inviting students (Claude):** a code limit per email address, a bot check (Turnstile), a
-Brevo sender, Redis in the image, Fly config, then the `launch-check` and `security-audit` skills.
-Start with a fresh, empty database, not the demo copy.
+**Built 27 Dec 2026, on the local `neon-auth` branch (decision 21):** the code limit per email address,
+the bot check, the Brevo sender, Redis inside the API's machine, and `api/fly.toml`. Checked together
+on one machine with 512 MB, 1 CPU and 512 MB of swap: sign-in, posting, Redis coming back by itself
+after being killed, and six 23 megapixel photos uploaded at once. That last one filled the memory
+(511 of 512 MB) but nothing failed. The website shrinks photos first, so real uploads are far lighter.
+
+**Neon would have run out.** The API's database pool pings its connections every 2 minutes by
+default, which would stop Neon from ever sleeping. At Neon's smallest size (0.25) a month awake is
+about 180 compute hours, and the free plan stops at 100. `api/fly.toml` turns the pings off and lets
+idle connections close, and Fly's health check no longer asks the database.
+
+**Still not proven:** the bot check against Cloudflare itself and Brevo against its real service (both
+need the accounts; tests use stand-ins), and everything in "Not yet proven" above except Redis.
+
+**Steps once the accounts exist (each needs Mayank's yes):**
+1. Neon: a new, empty project. `web/scripts/auth-db.mts` makes the sign-in tables; the API makes its own on first start.
+   (The current test database needs `auth-db.mts` run once more too, for the new `codeLimit` table.)
+2. Cloudflare Turnstile: one widget for the site's address. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` go to Vercel.
+3. Brevo: verify the sending domain, then `BREVO_API_KEY` and `EMAIL_FROM` go to Vercel. With a real sender and no Turnstile keys, sign-in refuses to start.
+4. Vercel: a new project with the names in `web/env.neon.example`.
+5. Fly: fill in `[env]` in `api/fly.toml`, `fly secrets set` the rest, then `fly deploy --ha=false` from `api/`.
+6. Sign in with a real @vt.edu address, then the `launch-check` and `security-audit` skills.
 
 **The old version:** its Railway API last failed to deploy on 29 Aug 2026 and is stopped. Its Postgres
 is offline but the volume still holds 201 MB (including Postgres's own files, so not proof of users).
 To count users: Supabase dashboard, the old HokieHub project, Authentication, Users. Or start the
 Railway Postgres briefly and count rows in `users`. Do not delete either until that is known.
 
-**Needs Mayank:** the Fly and Brevo accounts, the user count, and a yes to push, create the keys and deploy.
+**Needs Mayank:** the Fly, Brevo and Cloudflare (free, for the bot check) accounts, the user count, and a yes to push, create the keys and deploy.
 
 Sources: https://neon.com/pricing, https://neon.com/docs/storage/overview, https://fly.io/pricing/,
 https://fly.io/changelog/introducing-the-free-plan.md, https://cloud.google.com/run/pricing,

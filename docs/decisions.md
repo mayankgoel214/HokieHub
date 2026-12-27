@@ -130,4 +130,12 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Why not Neon's own managed sign-in:** its docs say custom token claims are not supported, and the API requires `hh_email_confirmed` and `amr`.
 **What did not change:** `VtMemberTokenValidator`. The website issues ES256 tokens with the same claims, and `AUTH_ISSUER` and `AUTH_JWKS_URL` tell the API where to check them. Emailed 6 digit code, @vt.edu only, 10 minutes, three tries, stored hashed. Every other Better Auth endpoint is refused by an allowlist in `web/src/lib/auth-config.ts`.
 **Accounts keep their ids** (`web/scripts/auth-db.mts users.json`), so listings and chats stay with their owners. People sign in once more after a switch.
-**Still open:** photos would go to Neon's own Object Storage (`docs/hosting.md`); tested so far only against the local S3 stand-in. Code requests are limited per network address, so students sharing campus Wi-Fi share the limit; add a limit per email address before launch. There is no bot check yet (Turnstile was Supabase's).
+**Still open:** photos would go to Neon's own Object Storage (`docs/hosting.md`); tested so far only against the local S3 stand-in. The limit per email address and the bot check are decision 21.
+
+## 21. Limits on sign-in codes, and one small machine for the API
+**Proposed, built 27 Dec 2026 on the local `neon-auth` branch only.**
+**Codes:** at most 5 an hour to one inbox, counted in Postgres in one statement so simultaneous requests cannot slip past. `pid+anything@vt.edu` counts as `pid@vt.edu`. The limit per network address went from 5 to 20 a minute, because campus Wi-Fi can put many students behind one address.
+**Bot check:** Cloudflare Turnstile runs when a student taps "Send me a code", and is checked before the limit, so a bot cannot use up someone's codes. The server refuses a pass made for another site or another action. If real email is configured without the Turnstile keys, sign-in stops instead of running unprotected.
+**Email:** Brevo, or Resend if only its key is set. If the service refuses the email the student is told; before this the screen said a code was sent.
+**Redis inside the API's machine:** it holds only counters and chat fan-out, so nothing is saved to disk and a restart forgets the counts. That includes the daily photo draft limits (decision 17), which protect the Gemini bill, so set a spending cap on that key too. One machine only: a second would have its own Redis, and chat between them would not be live.
+**Open:** `pid+a@vt.edu` and `pid+b@vt.edu` can still be separate accounts for one person, which weakens "three reports" (decision 13). Refusing "+" addresses would close it, in both the website and the API.
