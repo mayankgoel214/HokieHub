@@ -3,6 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { ListingCard } from "@/components/listing-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WakingUp } from "@/components/waking-up";
 import { listListings } from "@/lib/api";
 import type { Listing } from "@/types/api";
 
@@ -19,7 +20,7 @@ async function getListings(
   try {
     // Browsing is public, so this needs no token. The API pages its results;
     // the dashboard shows the first page.
-    const page = await listListings({ size: 24, q });
+    const page = await listListings({ size: 24, q }, 7_000);
     return { listings: page.content, failed: false };
   } catch (error) {
     console.error("Error fetching listings:", error);
@@ -72,17 +73,7 @@ export default async function DashboardPage({
         </form>
 
         {result.failed ? (
-          <div className="flex min-h-[400px] items-center justify-center rounded-lg border-2 border-dashed">
-            <div className="max-w-md text-center">
-              <h3 className="text-lg font-semibold">
-                The marketplace is unreachable
-              </h3>
-              <p className="text-muted-foreground mt-2 text-pretty">
-                The listings service did not respond. This is not an empty
-                marketplace — nothing could be loaded at all. Try again shortly.
-              </p>
-            </div>
-          </div>
+          <WakingUp />
         ) : listings.length === 0 ? (
           <div className="flex min-h-[400px] items-center justify-center rounded-lg border-2 border-dashed">
             <div className="text-center">

@@ -17,7 +17,7 @@ import { listListings } from "@/lib/api";
 export default async function Home() {
   let liveCount = 0;
   try {
-    liveCount = (await listListings({ size: 1 })).totalElements;
+    liveCount = (await listListings({ size: 1 }, 3_000)).totalElements;
   } catch {
     // The marketplace copy stands on its own if the API is unreachable.
   }
