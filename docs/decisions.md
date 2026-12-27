@@ -123,3 +123,11 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Why:** each piece runs what we already have with no code rewrite, every piece has a free start, and nothing touches the live v1. The full reasoning, costs, trade-offs and order of work are in `docs/hosting.md`.
 **Most important security step:** turn off Supabase's Data API for `public`, because our tables there have no row-level security (only the API reads them).
 **Needs Mayank:** the accounts, a domain for sign-in email, and a yes to push `rebuild`.
+
+## 20. Neon for the database, Better Auth for sign-in
+**Proposed, 27 Dec 2026. Built and tested on the local `neon-auth` branch only; nothing is live or pushed.** Mayank wants every product except Tyushan on Neon. This would replace Supabase in decisions 3, 10 and 19.
+**What:** the marketplace tables move to Neon as they are. Sign-in is Better Auth (MIT, free), a library inside the website that keeps accounts in our own database, in a separate `auth` schema with its own login that cannot open marketplace tables.
+**Why not Neon's own managed sign-in:** its docs say custom token claims are not supported, and the API requires `hh_email_confirmed` and `amr`.
+**What did not change:** `VtMemberTokenValidator`. The website issues ES256 tokens with the same claims, and `AUTH_ISSUER` and `AUTH_JWKS_URL` tell the API where to check them. Emailed 6 digit code, @vt.edu only, 10 minutes, three tries, stored hashed. Every other Better Auth endpoint is refused by an allowlist in `web/src/lib/auth-config.ts`.
+**Accounts keep their ids** (`web/scripts/auth-db.mts users.json`), so listings and chats stay with their owners. People sign in once more after a switch.
+**Still open:** photos need a home, because Neon stores no files (decision 16 assumed Supabase Storage). Code requests are limited per network address, so students sharing campus Wi-Fi share the limit; add a limit per email address before launch. There is no bot check yet (Turnstile was Supabase's).

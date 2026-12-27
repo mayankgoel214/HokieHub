@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/icon";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { requestCode, signInWithCode } from "@/lib/auth-browser";
 import { isVtEmail, safeNext } from "@/lib/vt-email";
 
 /**
@@ -26,8 +26,8 @@ export function SignIn({ next }: { next?: string }) {
     }
     setError(null);
     start(async () => {
-      const { error: e } = await supabaseBrowser().auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
-      if (e) setError(e.message || "We could not send a code. Try again in a minute.");
+      const problem = await requestCode(address);
+      if (problem) setError(problem);
       else {
         setEmail(address);
         setStep("code");
@@ -42,8 +42,8 @@ export function SignIn({ next }: { next?: string }) {
     }
     setError(null);
     start(async () => {
-      const { error: e } = await supabaseBrowser().auth.verifyOtp({ email, token: code, type: "email" });
-      if (e) setError("That code did not work. Check the newest email, or send a new code.");
+      const problem = await signInWithCode(email, code);
+      if (problem) setError("That code did not work. Check the newest email, or send a new code.");
       else {
         router.replace(safeNext(next, window.location.origin));
         router.refresh();

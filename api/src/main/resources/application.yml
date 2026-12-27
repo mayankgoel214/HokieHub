@@ -51,8 +51,9 @@ hokiehub:
     # Supabase Auth issues the tokens; this service only verifies them.
     # The issuer is the URL students' browsers use; the key set is fetched from wherever this
     # service can reach Supabase (in Docker that is host.docker.internal, not 127.0.0.1).
-    issuer: ${SUPABASE_URL:http://127.0.0.1:56321}/auth/v1
-    jwk-set-uri: ${SUPABASE_INTERNAL_URL:${SUPABASE_URL:http://127.0.0.1:56321}}/auth/v1/.well-known/jwks.json
+    # AUTH_ISSUER and AUTH_JWKS_URL point it at the website's own sign-in instead (Better Auth on Neon).
+    issuer: ${AUTH_ISSUER:${SUPABASE_URL:http://127.0.0.1:56321}/auth/v1}
+    jwk-set-uri: ${AUTH_JWKS_URL:${SUPABASE_INTERNAL_URL:${SUPABASE_URL:http://127.0.0.1:56321}}/auth/v1/.well-known/jwks.json}
     audience: authenticated
     email-domain: vt.edu
     # amr methods that prove the person controls the inbox. A password alone does not.

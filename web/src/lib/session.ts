@@ -1,27 +1,25 @@
 import "server-only";
-import { supabaseServer } from "@/lib/supabase/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 
 export type Member = { id: string; email: string };
 
 /**
- * Who is signed in, from a token whose signature Supabase's client has checked against the
- * project's public keys (getClaims). Used to decide what to show, never to authorise: the API
- * re-checks every request.
+ * Who is signed in, from the session in our own database. Used to decide what to show, never to
+ * authorise: the API re-checks every request.
  */
 export async function currentMember(): Promise<Member | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims?.sub || typeof claims.email !== "string") return null;
-  return { id: claims.sub, email: claims.email };
+  const requestHeaders = await headers(); // first: it marks the page per request, never prerendered
+  const session = await auth().api.getSession({ headers: requestHeaders });
+  return session ? { id: session.user.id, email: session.user.email } : null;
 }
 
 /**
- * The signed-in member's access token, to forward to the API from the server. It never reaches
- * browser code. Null when nobody is signed in, and the API then answers 401.
+ * The signed-in member's access token, to forward to the API from the server. Null when nobody is
+ * signed in, and the API then answers 401.
  */
 export async function accessToken(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
+  const requestHeaders = await headers();
+  if (!(await auth().api.getSession({ headers: requestHeaders }))) return null;
+  return (await auth().api.getToken({ headers: requestHeaders })).token;
 }

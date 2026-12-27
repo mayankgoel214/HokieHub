@@ -9,7 +9,7 @@ import { Icon } from "@/components/icon";
 import { ChatMenu } from "@/components/safety/chat-menu";
 import { groups, merge } from "@/lib/chat";
 import { LANE_LABEL } from "@/lib/format";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { chatToken } from "@/lib/auth-browser";
 import type { ChatMessage, Thread } from "@/lib/types";
 
 const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? "ws://localhost:8080/ws";
@@ -37,7 +37,7 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
   // WebSocket handshake). On every (re)connect, catch up on anything missed while offline.
   useEffect(() => {
     let cancelled = false;
-    const supabase = supabaseBrowser();
+    let renew: ReturnType<typeof setTimeout> | undefined;
     const visible = () => document.visibilityState === "visible";
     const catchUp = () => void latest(conversation.id).then((all) => all && !cancelled && setMessages((cur) => merge(cur, all)));
 
@@ -48,13 +48,13 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
       heartbeatOutgoing: 10_000,
       // Runs before every (re)connect, so a refreshed token is used. No session: stop, do not loop.
       beforeConnect: async () => {
-        const { data } = await supabase.auth.getSession();
-        if (!data.session) {
-          setLive("signed-out");
-          await client.deactivate();
-          return;
-        }
-        client.connectHeaders = { Authorization: `Bearer ${data.session.access_token}` };
+        const session = await chatToken();
+        if (cancelled) return;
+        if (!session) return signedOut();
+        client.connectHeaders = { Authorization: `Bearer ${session.token}` };
+        // The server stops delivering once the token expires, so reconnect with a new one before.
+        clearTimeout(renew);
+        renew = setTimeout(() => client.connected && client.forceDisconnect(), session.expiresAt - Date.now() - 60_000);
       },
       onConnect: () => {
         if (cancelled) return;
@@ -71,21 +71,21 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
       onWebSocketClose: () => !cancelled && setLive((l) => (l === "signed-out" ? l : "offline")),
       onStompError: () => !cancelled && setLive((l) => (l === "signed-out" ? l : "offline")),
     });
+    const signedOut = async () => {
+      setLive("signed-out");
+      await client.deactivate();
+    };
     client.activate();
 
-    // Signing out anywhere closes the socket here; a refreshed token reconnects with the new one,
-    // because the server stops delivering to a socket whose token has expired.
-    const { data: auth } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        setLive("signed-out");
-        void client.deactivate();
-      } else if (event === "TOKEN_REFRESHED" && client.connected) {
-        client.forceDisconnect();
-      }
-    });
     // Phones sleep and switch networks: catch up and mark read when the thread is back on screen.
     const onVisible = () => {
       if (!visible()) return;
+      // Signed out in another tab: close the socket here too. Offline is not signed out.
+      chatToken()
+        .then((session) => {
+          if (!session && !cancelled) void signedOut();
+        })
+        .catch(() => {});
       catchUp();
       void markRead(conversation.id);
     };
@@ -94,7 +94,7 @@ export function ChatThread({ me, initial }: { me: string; initial: Thread }) {
 
     return () => {
       cancelled = true;
-      auth.subscription.unsubscribe();
+      clearTimeout(renew);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", catchUp);
       void client.deactivate();
