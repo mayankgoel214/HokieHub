@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AshlarCover } from "@/components/ashlar-cover";
 import { TabBar } from "@/components/tab-bar";
+import { WakingUp } from "@/components/waking-up";
 import { ago, LANE_LABEL } from "@/lib/format";
 import { conversations } from "@/lib/member-api";
 
@@ -32,6 +33,7 @@ async function List() {
         </div>
       );
     }
+    if (result.reason === "unreachable") return <WakingUp />;
     return <p className="px-4 pt-3 text-[15px] text-ink-muted">Chats could not load. Try again in a minute.</p>;
   }
   if (result.data.length === 0) {

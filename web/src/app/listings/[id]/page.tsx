@@ -10,6 +10,7 @@ import { Gallery } from "@/components/photos/gallery";
 import { PhotoManager } from "@/components/photos/photo-manager";
 import { ListingControls } from "@/components/listing-controls";
 import { ReportListingLink } from "@/components/safety/report-listing-link";
+import { WakingUp } from "@/components/waking-up";
 import { controls } from "@/lib/my-listings";
 import { listing as getListing } from "@/lib/api";
 import { currentMember } from "@/lib/session";
@@ -33,6 +34,7 @@ async function Detail({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
   const [result, me] = await Promise.all([getListing(id), currentMember()]);
   if (!result.ok) {
     if (result.reason === "not-found") notFound();
+    if (result.reason === "unreachable") return <WakingUp />;
     throw new Error("The listings service did not answer.");
   }
   const l = result.data;

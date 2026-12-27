@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ListingControls } from "@/components/listing-controls";
 import { ListingPhoto } from "@/components/photos/listing-photo";
 import { LANE_LABEL, priceParts } from "@/lib/format";
+import { WakingUp } from "@/components/waking-up";
 import { asMember, myListings } from "@/lib/member-api";
 import { controls, ended, shelve } from "@/lib/my-listings";
 import type { Listing } from "@/lib/types";
@@ -103,6 +104,7 @@ type Me = { paused: boolean; moderator: boolean };
 /** Whether this student is paused, then their listings (which link nowhere while paused). */
 async function Standing() {
   const me = await asMember<Me>("/api/me");
+  if (!me.ok && me.reason === "unreachable") return <WakingUp />;
   const paused = me.ok && me.data.paused;
   return (
     <>

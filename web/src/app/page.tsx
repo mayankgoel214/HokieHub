@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { ListingCard } from "@/components/listing-card";
 import { RideRow } from "@/components/ride-row";
 import { TabBar } from "@/components/tab-bar";
+import { WakingUp } from "@/components/waking-up";
 import { feed } from "@/lib/api";
 import { byDeparture, frontPage, isRide, type Ride } from "@/lib/front-page";
 import type { Kind, Listing } from "@/lib/types";
@@ -46,7 +47,9 @@ async function Feed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   return (
     <main>
       <Header q={q} lane={lane} />
-      {!main.ok ? (
+      {!main.ok && main.reason === "unreachable" ? (
+        <WakingUp />
+      ) : !main.ok ? (
         <Empty title="Can't reach HokieHub right now" body="The listings service did not answer. Try again in a minute." />
       ) : front ? (
         <FrontPage {...frontPage(main.data, rides?.ok ? rides.data : [], requestTime())} />

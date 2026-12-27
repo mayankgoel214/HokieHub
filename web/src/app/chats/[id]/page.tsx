@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ChatThread } from "@/components/chat/chat-thread";
+import { WakingUp } from "@/components/waking-up";
 import { thread } from "@/lib/member-api";
 import { currentMember } from "@/lib/session";
 
@@ -23,6 +24,7 @@ async function Load({ params }: Pick<PageProps<"/chats/[id]">, "params">) {
   if (!result.ok) {
     if (result.reason === "signed-out") redirect(`/you?next=/chats/${id}`);
     if (result.reason === "not-found") notFound();
+    if (result.reason === "unreachable") return <WakingUp />;
     throw new Error("The chat could not load.");
   }
   return <ChatThread me={me!.id} initial={result.data} />;

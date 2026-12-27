@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/icon";
 import { PostFlow } from "@/components/post/post-flow";
+import { WakingUp } from "@/components/waking-up";
 import { me } from "@/lib/member-api";
 import { currentMember } from "@/lib/session";
 
@@ -20,6 +21,8 @@ async function Gate() {
   const member = await currentMember();
   if (member) {
     const profile = await me(); // drafting from a photo shows only when the API has it switched on
+    // Before the form, not after it: a post sent to a sleeping API would fail.
+    if (!profile.ok && profile.reason === "unreachable") return <WakingUp />;
     return <PostFlow canDraft={profile.ok && profile.data.drafting} />;
   }
   return (
