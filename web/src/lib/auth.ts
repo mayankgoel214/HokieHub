@@ -5,7 +5,7 @@ import { sendCode } from "./send-code";
 
 function need(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set (web/.env.example)`);
+  if (!value) throw new Error(`${name} is not set (web/env.neon.example)`);
   return value;
 }
 
