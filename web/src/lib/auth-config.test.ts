@@ -2,7 +2,11 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getMigrations } from "better-auth/db/migration";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createAuth } from "./auth-config";
+import { BOT_CHECK_ACTION } from "./bot-check";
+import { CODES_PER_HOUR } from "./code-limit";
 
 // Needs a throwaway Postgres: AUTH_TEST_DATABASE_URL=postgresql://... pnpm test. It drops tables.
 const url = process.env.AUTH_TEST_DATABASE_URL;
@@ -11,27 +15,23 @@ const BASE = "http://localhost:3200";
 describe.skipIf(!url)("sign-in", () => {
   const pool = new Pool({ connectionString: url });
   const codes = new Map<string, string>();
-  const auth = createAuth({
+  const settings = {
     pool,
     secret: "test-secret-that-is-at-least-32-characters",
     baseURL: BASE,
-    sendCode: async (email, code) => void codes.set(email, code),
-  });
+    sendCode: async (email: string, code: string) => void codes.set(email, code),
+  };
+  const auth = createAuth(settings);
   let ip = 0;
 
+  const request = (path: string, body?: unknown, extraHeaders: Record<string, string> = {}) =>
+    new Request(`${BASE}/api/auth${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { origin: BASE, "content-type": "application/json", "x-forwarded-for": `10.0.0.${ip}`, ...extraHeaders },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   const call = (path: string, body?: unknown, cookie?: string) =>
-    auth.handler(
-      new Request(`${BASE}/api/auth${path}`, {
-        method: body === undefined ? "GET" : "POST",
-        headers: {
-          origin: BASE,
-          "content-type": "application/json",
-          "x-forwarded-for": `10.0.0.${ip}`,
-          ...(cookie ? { cookie } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-    );
+    auth.handler(request(path, body, cookie ? { cookie } : {}));
   const send = (email: string) => call("/email-otp/send-verification-otp", { email, type: "sign-in" });
   const signIn = async (email: string) => {
     expect((await send(email)).status).toBe(200);
@@ -42,7 +42,7 @@ describe.skipIf(!url)("sign-in", () => {
   const users = async () => Number((await pool.query('select count(*) from "user"')).rows[0].count);
 
   beforeAll(async () => {
-    await pool.query('drop table if exists "session", "account", "verification", "jwks", "rateLimit", "user" cascade');
+    await pool.query('drop table if exists "session", "account", "verification", "jwks", "rateLimit", "codeLimit", "user" cascade');
     await (await getMigrations(auth.options)).runMigrations();
   });
   beforeEach(() => void ip++);
@@ -115,9 +115,95 @@ describe.skipIf(!url)("sign-in", () => {
     },
   );
 
-  it("slows down someone asking for many codes", async () => {
+  it("slows down one network address asking for many codes", async () => {
     const statuses = [];
-    for (let i = 0; i < 7; i++) statuses.push((await send("many@vt.edu")).status);
-    expect(statuses).toContain(429);
+    for (let i = 0; i < 22; i++) statuses.push((await send(`crowd${i}@vt.edu`)).status);
+    expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
+    expect(statuses[21]).toBe(429);
+  });
+
+  it("sends one inbox at most 5 codes an hour, from any address and any +tag, all at once", async () => {
+    const forms = ["pid@vt.edu", "PID@vt.edu", "pid+a@vt.edu", "pid+b+c@vt.edu"];
+    const all = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => {
+        ip++;
+        return send(forms[i % forms.length]);
+      }),
+    );
+    expect(all.filter((r) => r.status === 200)).toHaveLength(CODES_PER_HOUR);
+    const refused = all.filter((r) => r.status === 429);
+    expect(refused).toHaveLength(12 - CODES_PER_HOUR);
+    expect(await refused[0].json()).toMatchObject({ code: "CODE_LIMIT" });
+    expect((await send("someone-else@vt.edu")).status).toBe(200);
+
+    await pool.query(`update "codeLimit" set "startedAt" = "startedAt" - 3600000 where inbox = 'pid@vt.edu'`);
+    ip++;
+    expect((await send("pid@vt.edu")).status).toBe(200);
+  });
+
+  it("counts nothing for an email that is not VT", async () => {
+    await send("x@gmail.com");
+    expect((await pool.query(`select 1 from "codeLimit" where inbox = 'x@gmail.com'`)).rowCount).toBe(0);
+  });
+
+  it("says so when the email could not be sent", async () => {
+    const broken = createAuth({ ...settings, sendCode: () => Promise.reject(new Error("refused")) });
+    const res = await broken.handler(request("/email-otp/send-verification-otp", { email: "nomail@vt.edu", type: "sign-in" }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ code: "NOT_SENT" });
+  });
+
+  describe("with the bot check on", () => {
+    let answer: Record<string, unknown> = {};
+    const asked: Record<string, unknown>[] = [];
+    // Stands in for Cloudflare's siteverify.
+    const cloudflare = createServer((req, res) => {
+      let body = "";
+      req.on("data", (d) => (body += d));
+      req.on("end", () => {
+        asked.push(JSON.parse(body));
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(answer));
+      });
+    });
+    let checked: ReturnType<typeof createAuth>;
+    const ask = (email: string, pass?: string) =>
+      checked.handler(
+        request("/email-otp/send-verification-otp", { email, type: "sign-in" }, pass ? { "x-captcha-response": pass } : {}),
+      );
+    const good = { success: true, hostname: "localhost", action: BOT_CHECK_ACTION };
+
+    beforeAll(async () => {
+      await new Promise<void>((done) => cloudflare.listen(0, "127.0.0.1", done));
+      const siteVerifyURLOverride = `http://127.0.0.1:${(cloudflare.address() as AddressInfo).port}`;
+      checked = createAuth({ ...settings, botCheck: { secretKey: "s3cret", siteVerifyURLOverride } });
+    });
+    afterAll(() => void cloudflare.close());
+
+    it("sends a code only with a pass Cloudflare accepts for this page of this site", async () => {
+      answer = good;
+      expect((await ask("human@vt.edu", "pass-1")).status).toBe(200);
+      expect(asked.at(-1)).toMatchObject({ secret: "s3cret", response: "pass-1" });
+      expect(codes.has("human@vt.edu")).toBe(true);
+    });
+
+    it.each([
+      ["no pass", good, undefined, 400],
+      ["a refused pass", { success: false, "error-codes": ["timeout-or-duplicate"] }, "p", 403],
+      ["a pass from another site", { ...good, hostname: "evil.example" }, "p", 403],
+      ["a pass for another action", { ...good, action: "other" }, "p", 403],
+    ])("refuses %s, and it uses up none of the student's codes", async (_name, cloudflareSays, pass, status) => {
+      answer = cloudflareSays;
+      expect((await ask("target@vt.edu", pass)).status).toBe(status);
+      expect(codes.has("target@vt.edu")).toBe(false);
+      expect((await pool.query(`select 1 from "codeLimit" where inbox = 'target@vt.edu'`)).rowCount).toBe(0);
+    });
+
+    it("does not ask for a pass to enter the code", async () => {
+      answer = good;
+      await ask("enter@vt.edu", "p");
+      const res = await checked.handler(request("/sign-in/email-otp", { email: "enter@vt.edu", otp: codes.get("enter@vt.edu") }));
+      expect(res.status).toBe(200);
+    });
   });
 });

@@ -1,18 +1,22 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { emailOTP, jwt } from "better-auth/plugins";
+import { captcha, emailOTP, jwt } from "better-auth/plugins";
 import type { Pool } from "pg";
+import { codeLimit } from "./code-limit.ts";
+import { BOT_CHECK_ACTION } from "./bot-check.ts";
 import { isVtEmail } from "./vt-email.ts";
 
 const VT_ONLY = "HokieHub is only for Virginia Tech students. Use your @vt.edu email.";
+
+const SEND = "/email-otp/send-verification-otp";
 
 /**
  * The only sign-in endpoints that exist here. Better Auth ships many more (passwords, email change,
  * account linking); anything not on this list is refused, so an upgrade cannot quietly add a way in.
  */
 const OPEN_PATHS = new Set([
-  "/email-otp/send-verification-otp",
+  SEND,
   "/sign-in/email-otp",
   "/get-session",
   "/sign-out",
@@ -25,6 +29,8 @@ export type AuthSettings = {
   secret: string;
   baseURL: string;
   sendCode: (email: string, code: string) => Promise<void>;
+  /** Cloudflare Turnstile, checked before any code is sent. Off when absent (local test inbox, tests). */
+  botCheck?: { secretKey: string; siteVerifyURLOverride?: string };
 };
 
 /**
@@ -34,7 +40,9 @@ export type AuthSettings = {
  * a @vt.edu email, `amr` naming a method that proves the inbox, and `hh_email_confirmed`. `amr` is
  * always "otp" because the emailed code is the only way to sign in (OPEN_PATHS).
  */
-export function createAuth({ pool, secret, baseURL, sendCode }: AuthSettings) {
+export function createAuth({ pool, secret, baseURL, sendCode, botCheck }: AuthSettings) {
+  // Better Auth logs a failed send and still answers "sent"; the student would wait for nothing.
+  const unsent = new WeakSet<Request>();
   return betterAuth({
     appName: "HokieHub",
     database: pool,
@@ -48,10 +56,15 @@ export function createAuth({ pool, secret, baseURL, sendCode }: AuthSettings) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (!OPEN_PATHS.has(ctx.path)) throw new APIError("NOT_FOUND");
-        if (ctx.path !== "/email-otp/send-verification-otp" && ctx.path !== "/sign-in/email-otp") return;
+        if (ctx.path !== SEND && ctx.path !== "/sign-in/email-otp") return;
         if (!isVtEmail(String(ctx.body?.email ?? ""))) throw new APIError("FORBIDDEN", { message: VT_ONLY });
-        if (ctx.path === "/email-otp/send-verification-otp" && ctx.body?.type !== "sign-in") {
+        if (ctx.path === SEND && ctx.body?.type !== "sign-in") {
           throw new APIError("BAD_REQUEST");
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === SEND && ctx.request && unsent.has(ctx.request)) {
+          throw new APIError("BAD_GATEWAY", { code: "NOT_SENT", message: "We could not send the email. Try again in a minute." });
         }
       }),
     },
@@ -65,13 +78,35 @@ export function createAuth({ pool, secret, baseURL, sendCode }: AuthSettings) {
       },
     },
     plugins: [
+      // Before the limits below, so a bot cannot use up a student's codes.
+      ...(botCheck
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              ...botCheck,
+              endpoints: [SEND],
+              expectedAction: BOT_CHECK_ACTION,
+              allowedHostnames: [new URL(baseURL).hostname],
+            }),
+          ]
+        : []),
+      codeLimit(pool, SEND),
       emailOTP({
         otpLength: 6,
         expiresIn: 600,
         allowedAttempts: 3,
         storeOTP: "hashed",
-        rateLimit: { window: 60, max: 5 },
-        sendVerificationOTP: ({ email, otp }) => sendCode(email, otp),
+        // Per network address, and campus Wi-Fi can put many students behind one. codeLimit is the
+        // limit per student.
+        rateLimit: { window: 60, max: 20 },
+        sendVerificationOTP: async ({ email, otp }, ctx) => {
+          try {
+            await sendCode(email, otp);
+          } catch (e) {
+            if (ctx?.request) unsent.add(ctx.request);
+            throw e;
+          }
+        },
       }),
       jwt({
         jwks: { keyPairConfig: { alg: "ES256" } },

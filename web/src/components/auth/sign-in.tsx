@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useBotCheck } from "@/components/auth/bot-check";
 import { Icon } from "@/components/icon";
 import { requestCode, signInWithCode } from "@/lib/auth-browser";
 import { isVtEmail, safeNext } from "@/lib/vt-email";
@@ -17,6 +18,7 @@ export function SignIn({ next }: { next?: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const { box: botCheckBox, pass: botCheckPass } = useBotCheck();
 
   const sendCode = () => {
     const address = email.trim().toLowerCase();
@@ -26,7 +28,14 @@ export function SignIn({ next }: { next?: string }) {
     }
     setError(null);
     start(async () => {
-      const problem = await requestCode(address);
+      let pass: string | undefined;
+      try {
+        pass = await botCheckPass();
+      } catch {
+        setError("We could not check that you are not a bot. Turn off any ad blocker for this page, then try again.");
+        return;
+      }
+      const problem = await requestCode(address, pass);
       if (problem) setError(problem);
       else {
         setEmail(address);
@@ -115,6 +124,8 @@ export function SignIn({ next }: { next?: string }) {
           </button>
         </>
       )}
+
+      <div ref={botCheckBox} className="mt-3 empty:hidden" />
 
       <p id="auth-error" role="status" className={error ? "mt-3 flex gap-1.5 text-[13.5px] leading-snug text-maroon" : "sr-only"}>
         {error && <Icon name="info" className="mt-px h-4 w-4" />}
