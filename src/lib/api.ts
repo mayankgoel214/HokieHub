@@ -81,6 +81,8 @@ export function listListings(
     listingType?: string;
     q?: string;
   } = {},
+  /** Give up after this long, so a page is not held while a sleeping API starts. */
+  timeoutMs?: number,
 ): Promise<Page<Listing>> {
   const query = new URLSearchParams(
     Object.entries(params)
@@ -88,7 +90,9 @@ export function listListings(
       .map(([k, v]) => [k, String(v)]),
   );
   const suffix = query.toString() ? `?${query}` : "";
-  return request<Page<Listing>>(`/api/listings${suffix}`);
+  return request<Page<Listing>>(`/api/listings${suffix}`, {
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
 }
 
 export function getListing(id: string): Promise<Listing> {
