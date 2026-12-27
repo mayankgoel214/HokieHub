@@ -1,5 +1,37 @@
 # Hosting the rebuild
 
+## Railway instead of Fly.io (27 Dec 2026, evening)
+
+Mayank said of HokieHub "Use Railway for this" and "I dont wanna spend money". Railway's Free plan needs
+no card, and the old version already runs there. So Railway is now the pick for the server, and the rest
+of the plan below (Neon, Brevo, Turnstile, a new Vercel project) stands. `api/fly.toml` stays as the fallback.
+
+**It fits, measured with a hard 512 MB limit, 1 CPU and no swap (Railway has none to offer):** 332 MB
+after sign-in, and 12 photos of 23 megapixels sent six at a time were all saved in about 6 seconds each. The memory
+filled up (that includes file cache) but nothing was killed. Not yet run on Railway itself.
+
+**What Free costs in comfort:** the server sleeps after 5 to 10 quiet minutes and takes up to a minute to
+wake. The pages show "Waking HokieHub up" and fill in by themselves (`web/src/components/waking-up.tsx`).
+An open chat should keep it awake, because its heartbeats are outgoing traffic. The $5 of monthly use covers
+about 500 MB around the clock, by Railway's own figure.
+
+**Free allows three services in a project, and the old version uses all three** (its API, Postgres and Redis).
+So at launch the existing `api` service is pointed at the new code. The old site stops loading listings at
+that moment, so switch hokiehub.vercel.app in the same sitting. Leave the old Postgres where it is.
+
+**Settings for that service** (root folder `api`, branch `neon-auth`, serverless on, one replica only):
+`LOCAL_REDIS=true`, `JAVA_HEAP_PERCENT=50`, `SPRING_DATASOURCE_HIKARI_MINIMUMIDLE=0`,
+`SPRING_DATASOURCE_HIKARI_IDLETIMEOUT=60000`, `SPRING_DATASOURCE_HIKARI_KEEPALIVETIME=0`, then the names listed at
+the top of `api/fly.toml`. The three HIKARI lines matter twice here: an open database connection would
+keep both Neon and the server awake. Remove the old version's `JAVA_TOOL_OPTIONS`, and never set
+`SPRING_PROFILES_ACTIVE=demo` live. Set these in Railway, not in a `railway.json`: that format is
+deprecated, and Railway supports existing files only until 1 January 2027.
+
+Sources: https://docs.railway.com/pricing/free-plan, https://docs.railway.com/reference/app-sleeping,
+https://docs.railway.com/reference/config-as-code
+
+---
+
 ## Launch plan on Neon (27 Dec 2026)
 
 Proposed. No account or service here is set up. It replaces the Supabase plan below, which is kept for reference.
@@ -39,7 +71,7 @@ need the accounts; tests use stand-ins), and everything in "Not yet proven" abov
 
 **Steps once the accounts exist (each needs Mayank's yes):**
 1. Neon: a new, empty project. `web/scripts/auth-db.mts` makes the sign-in tables; the API makes its own on first start.
-   (The current test database needs `auth-db.mts` run once more too, for the new `codeLimit` table.)
+   (The test database has the `codeLimit` table since 27 Dec. Do not launch on it: it holds demo data.)
 2. Cloudflare Turnstile: one widget for the site's address. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` go to Vercel.
 3. Brevo: verify the sending domain, then `BREVO_API_KEY` and `EMAIL_FROM` go to Vercel. With a real sender and no Turnstile keys, sign-in refuses to start.
 4. Vercel: a new project with the names in `web/env.neon.example`.
