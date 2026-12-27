@@ -138,4 +138,13 @@ Taken on 27 November 2026 while Mayank was away, because he asked for the rebuil
 **Bot check:** Cloudflare Turnstile runs when a student taps "Send me a code", and is checked before the limit, so a bot cannot use up someone's codes. The server refuses a pass made for another site or another action. If real email is configured without the Turnstile keys, sign-in stops instead of running unprotected.
 **Email:** Brevo, or Resend if only its key is set. If the service refuses the email the student is told; before this the screen said a code was sent.
 **Redis inside the API's machine:** it holds only counters and chat fan-out, so nothing is saved to disk and a restart forgets the counts. That includes the daily photo draft limits (decision 17), which protect the Gemini bill, so set a spending cap on that key too. One machine only: a second would have its own Redis, and chat between them would not be live.
-**Open:** `pid+a@vt.edu` and `pid+b@vt.edu` can still be separate accounts for one person, which weakens "three reports" (decision 13). Refusing "+" addresses would close it, in both the website and the API.
+**Closed by decision 22:** `pid+a@vt.edu` and `pid+b@vt.edu` could be separate accounts for one person.
+
+## 22. Security review before launch: what changed
+**Proposed, built 27 Dec 2026 on `neon-auth`.**
+**One inbox, one account.** "+" addresses are refused by the website and by the API. Before this, one person with `pid+a`, `pid+b` and `pid+c` could reach "three reports" (decision 13) alone and hide any listing. Only letters, digits, dots, dashes and underscores are allowed before `@vt.edu`.
+**Draft limits live in Postgres.** They protect the Gemini bill, and Redis inside a small server forgets them each time it sleeps or restarts, handing out a new daily allowance. `spend_counts` (V7) remembers. If it cannot count, it refuses. The everyday limits (messages, posts, reports) stay in Redis.
+**Browser protections.** No other site can show HokieHub inside a frame, and pages carry the usual safety headers (`next.config.ts`).
+**Search.** A search holding a null byte or thousands of characters is trimmed instead of reaching the database.
+**Checked and left alone:** 30 wrong codes sent at once from 30 networks still count as three tries; a code works once; only the owner can change a listing; outsiders get "not found" for a chat; the live socket only delivers; photos are rebuilt without location; the website's packages have no known vulnerabilities (`pnpm audit`).
+**Known and accepted:** someone who knows an address can use up its five codes an hour and block a new sign-in for that hour (the bot check makes this slow; people already signed in are not affected). A person with two real @vt.edu addresses can hold two accounts. Signing out leaves the API token valid for up to an hour. The public feed has no limit of its own.

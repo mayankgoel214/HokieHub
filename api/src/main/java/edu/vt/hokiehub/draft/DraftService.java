@@ -1,12 +1,11 @@
 package edu.vt.hokiehub.draft;
 
 import edu.vt.hokiehub.common.ApiProblems;
-import edu.vt.hokiehub.common.RateLimiter;
+import edu.vt.hokiehub.common.SpendLimits;
 import edu.vt.hokiehub.identity.MemberService;
 import edu.vt.hokiehub.listing.ListingService;
 import edu.vt.hokiehub.photo.PhotoProcessor;
 import edu.vt.hokiehub.photo.PhotoService;
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -36,9 +35,9 @@ public class DraftService {
     private final GeminiDrafter gemini;
     private final PhotoService photos;
     private final MemberService members;
-    private final RateLimiter limits;
+    private final SpendLimits limits;
 
-    public DraftService(GeminiDrafter gemini, PhotoService photos, MemberService members, RateLimiter limits) {
+    public DraftService(GeminiDrafter gemini, PhotoService photos, MemberService members, SpendLimits limits) {
         this.gemini = gemini;
         this.photos = photos;
         this.members = members;
@@ -53,11 +52,11 @@ public class DraftService {
             throw ApiProblems.forbidden(ListingService.PAUSED);
         }
         PhotoProcessor.Processed photo = photos.clean(file); // refuses a non-photo before anything is counted or sent
-        // Fail closed: if Redis is down these limits are all that stands between a loop and the bill.
-        if (!limits.allowOrRefuse("draft", caller.getSubject(), PER_STUDENT_PER_DAY, Duration.ofDays(1))) {
+        // Fail closed: these limits are all that stands between a loop and the bill.
+        if (!limits.allowToday("draft", caller.getSubject(), PER_STUDENT_PER_DAY)) {
             throw ApiProblems.tooFast("You have drafted a lot today. Fill this one in yourself, or try again tomorrow.");
         }
-        if (!limits.allowOrRefuse("draft-all", "hokiehub", ACROSS_HOKIEHUB_PER_DAY, Duration.ofDays(1))) {
+        if (!limits.allowToday("draft-all", "hokiehub", ACROSS_HOKIEHUB_PER_DAY)) {
             throw ApiProblems.offForToday("Drafting is resting for today. Fill in the details yourself.");
         }
         boolean acquired = false;

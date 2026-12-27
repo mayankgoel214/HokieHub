@@ -23,7 +23,7 @@ export function SignIn({ next }: { next?: string }) {
   const sendCode = () => {
     const address = email.trim().toLowerCase();
     if (!isVtEmail(address)) {
-      setError("Use your @vt.edu email. HokieHub is only for Virginia Tech students.");
+      setError(address.includes("+") ? "Use your plain @vt.edu email, without the + part." : "Use your @vt.edu email. HokieHub is only for Virginia Tech students.");
       return;
     }
     setError(null);

@@ -5,7 +5,7 @@ const ORIGIN = "http://localhost:3100";
 
 describe("vt email", () => {
   it.each(["hokie@vt.edu", "Jane.Doe@VT.EDU", "  hokie@vt.edu  "])("accepts %s", (e) => expect(isVtEmail(e)).toBe(true));
-  it.each(["hokie@gmail.com", "hokie@cs.vt.edu", "hokie@vt.edu.evil.com", "@vt.edu", "vt.edu"])("refuses %s", (e) => expect(isVtEmail(e)).toBe(false));
+  it.each(["hokie@gmail.com", "hokie@cs.vt.edu", "hokie@vt.edu.evil.com", "@vt.edu", "vt.edu", "hokie+two@vt.edu", "ho,kie@vt.edu", "h\u00f6kie@vt.edu"])("refuses %s", (e) => expect(isVtEmail(e)).toBe(false));
 });
 
 describe("next", () => {

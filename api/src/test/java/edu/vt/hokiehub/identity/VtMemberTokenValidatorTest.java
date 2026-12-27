@@ -39,7 +39,10 @@ class VtMemberTokenValidatorTest {
         "vt.edu@gmail.com",
         "hokie@vt.edu ",
         "@vt.edu",
-        "hokie"
+        "hokie",
+        "hokie+second@vt.edu", // the same inbox again would be a second account, and a second vote to hide a listing
+        "ho,kie@vt.edu",
+        "h\u00f6kie@vt.edu"
     })
     void refusesAnythingThatIsNotExactlyAVtAddress(String email) {
         assertThat(validator.validate(token(email, "otp", false)).hasErrors()).isTrue();

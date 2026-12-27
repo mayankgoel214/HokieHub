@@ -303,4 +303,11 @@ class ListingApiIT {
             jdbc.update("insert into ticket_details values (?, 'FOOTBALL', 'Clemson', current_date + 3, 2500)", id);
         })).hasMessageContaining("ticket price above face value");
     }
+
+    @Test
+    void aStrangeSearchIsAnEmptyResultNotAnError() throws Exception {
+        for (String q : new String[] {"\0", "zzz\0zzz", "zq".repeat(5000), "((( ' or 1=1 --"}) {
+            mvc.perform(get("/api/public/listings").param("q", q)).andExpect(status().isOk());
+        }
+    }
 }

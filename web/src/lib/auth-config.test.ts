@@ -64,7 +64,7 @@ describe.skipIf(!url)("sign-in", () => {
     expect(JSON.stringify(jwks)).not.toContain('"d"');
   });
 
-  it.each(["x@gmail.com", "x@cs.vt.edu", "x@vt.edu.evil.com"])("sends no code and makes no account for %s", async (email) => {
+  it.each(["x@gmail.com", "x@cs.vt.edu", "x@vt.edu.evil.com", "x+second@vt.edu"])("sends no code and makes no account for %s", async (email) => {
     const before = await users();
     expect((await send(email)).status).toBe(403);
     expect((await call("/sign-in/email-otp", { email, otp: "123456" })).status).toBe(403);
@@ -78,6 +78,25 @@ describe.skipIf(!url)("sign-in", () => {
     const wrong = right === "000000" ? "111111" : "000000";
     for (let i = 0; i < 3; i++) expect((await call("/sign-in/email-otp", { email: "guess@vt.edu", otp: wrong })).ok).toBe(false);
     expect((await call("/sign-in/email-otp", { email: "guess@vt.edu", otp: right })).ok).toBe(false);
+  });
+
+  it("counts guesses across networks, even all at the same moment", async () => {
+    await send("swarm@vt.edu");
+    const right = codes.get("swarm@vt.edu")!;
+    const wrong = Array.from({ length: 30 }, (_, i) => String(100000 + i)).filter((c) => c !== right);
+    const guess = (otp: string) => {
+      ip++;
+      return call("/sign-in/email-otp", { email: "swarm@vt.edu", otp });
+    };
+    expect((await Promise.all(wrong.map(guess))).some((r) => r.ok)).toBe(false);
+    for (const c of wrong.slice(0, 3)) await guess(c); // whatever the swarm left unspent
+    expect((await guess(right)).ok).toBe(false);
+  });
+
+  it("slows down one network address entering many codes", async () => {
+    const statuses = [];
+    for (let i = 0; i < 22; i++) statuses.push((await call("/sign-in/email-otp", { email: `door${i}@vt.edu`, otp: "123456" })).status);
+    expect(statuses[21]).toBe(429);
   });
 
   it("a code works once, and is not stored readable", async () => {
@@ -122,8 +141,8 @@ describe.skipIf(!url)("sign-in", () => {
     expect(statuses[21]).toBe(429);
   });
 
-  it("sends one inbox at most 5 codes an hour, from any address and any +tag, all at once", async () => {
-    const forms = ["pid@vt.edu", "PID@vt.edu", "pid+a@vt.edu", "pid+b+c@vt.edu"];
+  it("sends one inbox at most 5 codes an hour, from any address, all at once", async () => {
+    const forms = ["pid@vt.edu", "PID@vt.edu"];
     const all = await Promise.all(
       Array.from({ length: 12 }, (_, i) => {
         ip++;

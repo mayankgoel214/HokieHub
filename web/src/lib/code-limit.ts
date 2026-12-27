@@ -5,8 +5,8 @@ import type { Pool } from "pg";
 export const CODES_PER_HOUR = 5;
 const HOUR = 60 * 60 * 1000;
 
-/** pid+anything@vt.edu lands in the same inbox as pid@vt.edu, so it shares the same limit. */
-const inbox = (email: string) => email.trim().toLowerCase().replace(/\+[^@]*(?=@)/, "");
+/** +tags never get this far (isVtEmail), so one spelling is one inbox. */
+const inbox = (email: string) => email.trim().toLowerCase();
 
 /**
  * At most 5 codes an hour to one inbox, from anywhere. Better Auth only limits by network address,

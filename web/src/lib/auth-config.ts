@@ -7,7 +7,7 @@ import { codeLimit } from "./code-limit.ts";
 import { BOT_CHECK_ACTION } from "./bot-check.ts";
 import { isVtEmail } from "./vt-email.ts";
 
-const VT_ONLY = "HokieHub is only for Virginia Tech students. Use your @vt.edu email.";
+const VT_ONLY = "HokieHub is only for Virginia Tech students. Use your plain @vt.edu email, with no + in it.";
 
 const SEND = "/email-otp/send-verification-otp";
 

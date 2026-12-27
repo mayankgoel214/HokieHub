@@ -33,6 +33,7 @@ public class ListingService {
             "Your account is paused after reports from other students. Write to the HokieHub team to review it.";
     /** Nobody scrolls 200 pages; the cap also keeps page * size far from int overflow. */
     static final int MAX_PAGE = 200;
+    static final int MAX_SEARCH = 100;
 
     private final ListingRepository listings;
     private final MemberService members;
@@ -85,7 +86,7 @@ public class ListingService {
     public List<ListingView> feed(Kind kind, String query, int page, int size) {
         int limit = Math.clamp(size, 1, MAX_PAGE_SIZE);
         int offset = Math.clamp(page, 0, MAX_PAGE) * limit;
-        String q = query == null || query.isBlank() ? null : query.strip();
+        String q = searchWords(query);
         Instant now = clock.instant();
         List<UUID> ids = listings.findFeedIds(kind == null ? null : kind.name(), q,
                 now.atOffset(ZoneOffset.UTC), LocalDate.ofInstant(now, CAMPUS), limit, offset);
@@ -98,6 +99,13 @@ public class ListingService {
                 .sorted(Comparator.comparing(l -> order.get(l.getId())))
                 .map(l -> ListingView.of(l, photos))
                 .toList();
+    }
+
+    /** Open to anyone, so tidied: Postgres answers a null byte with an error, and nobody searches for a page of text. */
+    private static String searchWords(String query) {
+        String q = ListingDraft.clean(query);
+        if (q == null || q.isEmpty()) return null;
+        return q.length() > MAX_SEARCH ? q.substring(0, MAX_SEARCH) : q;
     }
 
     @Transactional(readOnly = true)

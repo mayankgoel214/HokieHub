@@ -1,6 +1,6 @@
-/** The same rule as the API and the Supabase sign-up hook: exactly local@vt.edu. */
+/** The same rule as the API: exactly local@vt.edu. No +tag, because one inbox is one member. */
 export function isVtEmail(email: string): boolean {
-  return /^[^@\s]+@vt\.edu$/.test(email.trim().toLowerCase());
+  return /^[a-z0-9][a-z0-9._-]*@vt\.edu$/.test(email.trim().toLowerCase());
 }
 
 /**

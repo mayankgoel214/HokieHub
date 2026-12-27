@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
-/** With Redis unreachable: chat limits let students through, the limits that protect a bill do not. */
+/** With Redis unreachable: chat limits let students through (the ones that protect a bill do not, SpendLimitsIT). */
 class RateLimiterTest {
 
     static RateLimiter withRedisDown() {
@@ -20,10 +20,5 @@ class RateLimiterTest {
     @Test
     void anOrdinaryLimitFailsOpen() {
         assertThat(withRedisDown().allow("message", "alice", 5, Duration.ofMinutes(1))).isTrue();
-    }
-
-    @Test
-    void aBillLimitFailsClosed() {
-        assertThat(withRedisDown().allowOrRefuse("draft", "alice", 5, Duration.ofDays(1))).isFalse();
     }
 }
